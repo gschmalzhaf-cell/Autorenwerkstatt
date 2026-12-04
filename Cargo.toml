@@ -1,0 +1,30 @@
+[workspace]
+resolver = "2"
+members = ["crates/*", "app"]
+# The Tauri app needs system webview libraries; keep it in the workspace but
+# out of the default build so `cargo build` / `cargo test` work everywhere.
+default-members = ["crates/*"]
+
+[workspace.package]
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/gschmalzhaf-cell/Autorenwerkstatt"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "fs", "io-util"] }
+async-trait = "0.1"
+uuid = { version = "1", features = ["v4"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "rustls-tls"] }
+eventsource-stream = "0.2"
+futures-util = "0.3"
+
+autorenwerkstatt-core = { path = "crates/core" }
+autorenwerkstatt-storage = { path = "crates/storage" }
+autorenwerkstatt-editor = { path = "crates/editor" }
+autorenwerkstatt-analysis = { path = "crates/analysis" }
+autorenwerkstatt-ai = { path = "crates/ai" }
+autorenwerkstatt-continuity = { path = "crates/continuity" }
+autorenwerkstatt-export = { path = "crates/export" }

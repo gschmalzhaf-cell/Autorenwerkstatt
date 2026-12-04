@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Autorenwerkstatt</title>
+  </head>
+  <body>
+    <div id="app">
+      <aside id="sidebar">
+        <h1>Autorenwerkstatt</h1>
+        <div class="project-bar">
+          <input id="project-path" placeholder="/pfad/zum/projekt" />
+          <button id="open-project">Öffnen</button>
+        </div>
+        <div id="structure" class="structure"></div>
+      </aside>
+      <main id="editor-pane">
+        <div id="editor-toolbar">
+          <span id="scene-title"></span>
+          <span id="word-count"></span>
+          <button id="save-scene">Speichern</button>
+          <button id="analyze">Analyse</button>
+          <button id="continuity">Kontinuität</button>
+        </div>
+        <textarea id="editor" spellcheck="true" placeholder="Hier schreiben …"></textarea>
+      </main>
+      <aside id="panel">
+        <div id="panel-content"><p class="hint">Analyse- und Kontinuitäts Ergebnisse erscheinen hier.</p></div>
+      </aside>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
