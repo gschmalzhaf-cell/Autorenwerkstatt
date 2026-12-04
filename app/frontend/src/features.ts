@@ -15,6 +15,7 @@ export interface FeatureContext {
   updateEditorCounters: () => void;
   selectCharacterById: (id: string) => void;
   selectGlossaryByTerm: (term: string) => void;
+  refreshWorldViews: () => void;
 }
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) =>
@@ -815,4 +816,336 @@ export function initBackupAndGit(ctx: FeatureContext) {
   };
 
   $("btn-git-refresh").onclick = refreshGitStatus;
+}
+
+// ---------- 7. Automatische Erkennung (Figuren, Glossar, Timeline) & Struktur-Berater ----------
+
+interface DetectedCharacter {
+  name: string;
+  mentions: number;
+  first_appearance: { chapter_id: string; scene_id: string };
+  scenes: { chapter_id: string; scene_id: string }[];
+  sample_context: string;
+  already_exists: boolean;
+}
+
+interface DetectedGlossaryTerm {
+  term: string;
+  suggested_definition: string;
+  count: number;
+  occurrences: { chapter_id: string; scene_id: string }[];
+  already_exists: boolean;
+}
+
+interface DetectedTimelineEvent {
+  title: string;
+  time_marker: string;
+  description: string;
+  scene_ref: { chapter_id: string; scene_id: string };
+  already_exists: boolean;
+}
+
+interface AutoWorldReport {
+  characters: DetectedCharacter[];
+  glossary: DetectedGlossaryTerm[];
+  timeline: DetectedTimelineEvent[];
+}
+
+interface StructureSuggestion {
+  category: string;
+  severity: "info" | "warning" | "error";
+  title: string;
+  detail: string;
+  recommendation: string;
+  scene_ref: { chapter_id: string; scene_id: string } | null;
+}
+
+const CATEGORY_LABELS: Record<string, string> = {
+  balance: "Drei-Akt-Balance",
+  pacing: "Pacing",
+  dialogue: "Dialog-Anteil",
+  arcs: "Figuren-Bögen",
+  completeness: "Vollständigkeit",
+};
+
+function renderStructureSuggestionsInto(
+  target: HTMLElement,
+  suggestions: StructureSuggestion[],
+  ctx: FeatureContext,
+  closable: boolean
+) {
+  target.classList.remove("hidden");
+  target.innerHTML = "";
+
+  const head = document.createElement("div");
+  head.className = "sub-box-head";
+  head.innerHTML = `<strong>🧭 Strukturverbesserungen (${suggestions.length})</strong>`;
+  if (closable) {
+    const closeBtn = document.createElement("button");
+    closeBtn.className = "btn tiny";
+    closeBtn.textContent = "Schließen";
+    closeBtn.onclick = () => target.classList.add("hidden");
+    head.appendChild(closeBtn);
+  }
+  target.appendChild(head);
+
+  if (suggestions.length === 0) {
+    const ok = document.createElement("div");
+    ok.className = "finding info";
+    ok.textContent = "Keine strukturellen Auffälligkeiten gefunden – dein Werk ist gut ausbalanciert!";
+    target.appendChild(ok);
+    return;
+  }
+
+  for (const s of suggestions) {
+    const card = document.createElement("div");
+    card.className = `finding ${s.severity}${s.scene_ref ? " clickable" : ""}`;
+    const cat = CATEGORY_LABELS[s.category] || s.category;
+    card.innerHTML = `
+      <div><span class="badge">${esc(cat)}</span> <strong>${esc(s.title)}</strong></div>
+      <div class="hint" style="margin-top:0.2rem">${esc(s.detail)}</div>
+      <div style="margin-top:0.2rem">→ ${esc(s.recommendation)}</div>
+    `;
+    if (s.scene_ref) {
+      const sid = s.scene_ref.scene_id;
+      card.title = "Klicken, um direkt zur Szene zu springen";
+      card.onclick = () => {
+        ctx.switchView("editor");
+        ctx.loadScene(sid);
+      };
+    }
+    target.appendChild(card);
+  }
+}
+
+export function initAutoWorldAndStructureAdvisor(ctx: FeatureContext) {
+  // 1. Automatische Figurenerkennung (Tab Figuren)
+  $("btn-auto-characters").onclick = async () => {
+    if (!ctx.getWork()) return ctx.toast("Kein Projekt geöffnet.", "warn");
+    if (ctx.isDirty()) await ctx.saveCurrentScene(true);
+    const box = $("auto-chars-preview");
+    box.classList.remove("hidden");
+    box.innerHTML = `<p class="hint">Analysiere alle Szenen auf Figuren …</p>`;
+    try {
+      const report = await invoke<AutoWorldReport>("auto_detect_world");
+      const items = report.characters;
+      if (items.length === 0) {
+        box.innerHTML = `<p class="hint">Keine neuen Figuren im Text erkannt.</p>`;
+        return;
+      }
+      box.innerHTML = `
+        <div class="sub-box-head">
+          <strong>Erkannte Figuren (${items.length}) – Manuelle Profile bleiben unverändert</strong>
+          <button type="button" id="close-auto-chars" class="btn tiny">Schließen</button>
+        </div>
+        <div class="panel-body" style="max-height:200px; overflow-y:auto; margin-bottom:0.5rem">
+          ${items
+            .map(
+              (c, idx) => `
+              <label class="row" style="font-size:0.82rem; align-items:flex-start">
+                <input type="checkbox" class="ac-chk" data-idx="${idx}" checked />
+                <span>
+                  <strong>${esc(c.name)}</strong> (${c.mentions}× in ${c.scenes.length} Szene(n))
+                  ${c.already_exists ? `<span class="badge">bereits vorhanden – Szenen aktualisieren</span>` : `<span class="badge">neu</span>`}
+                  <br/><span class="hint">${esc(c.sample_context)}</span>
+                </span>
+              </label>`
+            )
+            .join("")}
+        </div>
+        <div class="btn-row">
+          <button type="button" id="apply-auto-chars" class="btn primary small">✓ Auswahl übernehmen</button>
+        </div>
+      `;
+      $("close-auto-chars").onclick = () => box.classList.add("hidden");
+      $("apply-auto-chars").onclick = async () => {
+        const selected: DetectedCharacter[] = [];
+        box.querySelectorAll<HTMLInputElement>(".ac-chk:checked").forEach((chk) => {
+          selected.push(items[parseInt(chk.dataset.idx!, 10)]);
+        });
+        const res = await invoke<{ added: number; updated_scenes: number }>(
+          "apply_auto_characters",
+          { detected: selected }
+        );
+        box.classList.add("hidden");
+        await ctx.refreshStructure();
+        ctx.refreshWorldViews();
+        ctx.toast(
+          `${res.added} neue Figur(en) angelegt, ${res.updated_scenes} Szenen-Anwesenheiten ergänzt`,
+          "ok"
+        );
+      };
+    } catch (e) {
+      box.innerHTML = `<div class="finding error">${esc(String(e))}</div>`;
+    }
+  };
+
+  // 2. Automatisches Glossar (Tab Glossar)
+  $("btn-auto-glossary").onclick = async () => {
+    if (!ctx.getWork()) return ctx.toast("Kein Projekt geöffnet.", "warn");
+    if (ctx.isDirty()) await ctx.saveCurrentScene(true);
+    const box = $("auto-gloss-preview");
+    box.classList.remove("hidden");
+    box.innerHTML = `<p class="hint">Suche nach wiederkehrenden Welt- &amp; Fachbegriffen …</p>`;
+    try {
+      const report = await invoke<AutoWorldReport>("auto_detect_world");
+      const items = report.glossary;
+      if (items.length === 0) {
+        box.innerHTML = `<p class="hint">Keine Glossar-Kandidaten gefunden (Tipp: markiere Fachbegriffe *kursiv* oder nutze sie mehrfach).</p>`;
+        return;
+      }
+      box.innerHTML = `
+        <div class="sub-box-head">
+          <strong>Erkannte Glossar-Begriffe (${items.length}) – Manuelle Einträge bleiben erhalten</strong>
+          <button type="button" id="close-auto-gloss" class="btn tiny">Schließen</button>
+        </div>
+        <div class="panel-body" style="max-height:200px; overflow-y:auto; margin-bottom:0.5rem">
+          ${items
+            .map(
+              (g, idx) => `
+              <label class="row" style="font-size:0.82rem; align-items:flex-start">
+                <input type="checkbox" class="ag-chk" data-idx="${idx}" ${g.already_exists ? "" : "checked"} />
+                <span>
+                  <strong>${esc(g.term)}</strong> (${g.count}×)
+                  ${g.already_exists ? `<span class="badge">vorhanden</span>` : `<span class="badge">neu</span>`}
+                  <br/><span class="hint">${esc(g.suggested_definition)}</span>
+                </span>
+              </label>`
+            )
+            .join("")}
+        </div>
+        <div class="btn-row">
+          <button type="button" id="apply-auto-gloss" class="btn primary small">✓ Auswahl übernehmen</button>
+        </div>
+      `;
+      $("close-auto-gloss").onclick = () => box.classList.add("hidden");
+      $("apply-auto-gloss").onclick = async () => {
+        const selected: DetectedGlossaryTerm[] = [];
+        box.querySelectorAll<HTMLInputElement>(".ag-chk:checked").forEach((chk) => {
+          selected.push(items[parseInt(chk.dataset.idx!, 10)]);
+        });
+        const added = await invoke<number>("apply_auto_glossary", { detected: selected });
+        box.classList.add("hidden");
+        await ctx.refreshStructure();
+        ctx.refreshWorldViews();
+        ctx.toast(`${added} neue Glossar-Einträge übernommen`, "ok");
+      };
+    } catch (e) {
+      box.innerHTML = `<div class="finding error">${esc(String(e))}</div>`;
+    }
+  };
+
+  // 3. Automatische Timeline (Tab Timeline)
+  $("btn-auto-timeline").onclick = async () => {
+    if (!ctx.getWork()) return ctx.toast("Kein Projekt geöffnet.", "warn");
+    if (ctx.isDirty()) await ctx.saveCurrentScene(true);
+    const box = $("auto-tl-preview");
+    box.classList.remove("hidden");
+    box.innerHTML = `<p class="hint">Extrahiere Zeitmarker &amp; Ereignisse aus allen Szenen …</p>`;
+    try {
+      const report = await invoke<AutoWorldReport>("auto_detect_world");
+      const items = report.timeline;
+      if (items.length === 0) {
+        box.innerHTML = `<p class="hint">Keine Zeitangaben erkannt (z. B. „Tag 1“, „Am nächsten Morgen“, Jahreszahlen oder Szenen-Zeitmarker).</p>`;
+        return;
+      }
+      box.innerHTML = `
+        <div class="sub-box-head">
+          <strong>Erkannte Timeline-Ereignisse (${items.length}) – Manuelle Einträge bleiben erhalten</strong>
+          <button type="button" id="close-auto-tl" class="btn tiny">Schließen</button>
+        </div>
+        <div class="panel-body" style="max-height:200px; overflow-y:auto; margin-bottom:0.5rem">
+          ${items
+            .map(
+              (ev, idx) => `
+              <label class="row" style="font-size:0.82rem; align-items:flex-start">
+                <input type="checkbox" class="at-chk" data-idx="${idx}" ${ev.already_exists ? "" : "checked"} />
+                <span>
+                  <span class="badge">${esc(ev.time_marker)}</span> <strong>${esc(ev.title)}</strong>
+                  ${ev.already_exists ? `<span class="badge">vorhanden</span>` : `<span class="badge">neu</span>`}
+                  <br/><span class="hint">${esc(ev.description)}</span>
+                </span>
+              </label>`
+            )
+            .join("")}
+        </div>
+        <div class="btn-row">
+          <button type="button" id="apply-auto-tl" class="btn primary small">✓ Auswahl übernehmen</button>
+        </div>
+      `;
+      $("close-auto-tl").onclick = () => box.classList.add("hidden");
+      $("apply-auto-tl").onclick = async () => {
+        const selected: DetectedTimelineEvent[] = [];
+        box.querySelectorAll<HTMLInputElement>(".at-chk:checked").forEach((chk) => {
+          selected.push(items[parseInt(chk.dataset.idx!, 10)]);
+        });
+        const added = await invoke<number>("apply_auto_timeline", { detected: selected });
+        box.classList.add("hidden");
+        await ctx.refreshStructure();
+        ctx.refreshWorldViews();
+        ctx.toast(`${added} Timeline-Ereignis(se) erstellt`, "ok");
+      };
+    } catch (e) {
+      box.innerHTML = `<div class="finding error">${esc(String(e))}</div>`;
+    }
+  };
+
+  // 4. Ein-Klick Auto-Welt-Scan (Figuren + Glossar + Timeline zusammen im Analyse-Panel)
+  $("btn-auto-world-all").onclick = async () => {
+    if (!ctx.getWork()) return ctx.toast("Kein Projekt geöffnet.", "warn");
+    if (ctx.isDirty()) await ctx.saveCurrentScene(true);
+    const out = $("analysis-output");
+    out.innerHTML = `<p class="hint">Scanne gesamtes Werk nach Figuren, Glossar &amp; Timeline …</p>`;
+    try {
+      const report = await invoke<AutoWorldReport>("auto_detect_world");
+      const newChars = report.characters.filter((c) => !c.already_exists);
+      const newGloss = report.glossary.filter((g) => !g.already_exists);
+      const newTl = report.timeline.filter((t) => !t.already_exists);
+      out.innerHTML = `
+        <div class="finding info">
+          <strong>Auto-Welt-Scan abgeschlossen:</strong><br/>
+          • Figuren: ${report.characters.length} erkannt (${newChars.length} neu)<br/>
+          • Glossar: ${report.glossary.length} erkannt (${newGloss.length} neu)<br/>
+          • Timeline: ${report.timeline.length} erkannt (${newTl.length} neu)
+        </div>
+        <div class="btn-row wrap">
+          <button id="btn-apply-world-all" class="btn primary small">✓ Alle neuen Einträge übernehmen</button>
+        </div>
+      `;
+      $("btn-apply-world-all").onclick = async () => {
+        const cRes = await invoke<{ added: number; updated_scenes: number }>(
+          "apply_auto_characters",
+          { detected: report.characters }
+        );
+        const gAdded = await invoke<number>("apply_auto_glossary", { detected: newGloss });
+        const tAdded = await invoke<number>("apply_auto_timeline", { detected: newTl });
+        await ctx.refreshStructure();
+        ctx.refreshWorldViews();
+        ctx.toast(
+          `Übernommen: +${cRes.added} Figuren, +${gAdded} Glossar, +${tAdded} Timeline`,
+          "ok"
+        );
+      };
+    } catch (e) {
+      out.innerHTML = `<div class="finding error">${esc(String(e))}</div>`;
+    }
+  };
+
+  // 5. Automatische Strukturverbesserungen (Analyse-Panel + Corkboard)
+  const runStructureAdvice = async (targetId: string, closable: boolean) => {
+    if (!ctx.getWork()) return ctx.toast("Kein Projekt geöffnet.", "warn");
+    if (ctx.isDirty()) await ctx.saveCurrentScene(true);
+    const target = $(targetId);
+    target.classList.remove("hidden");
+    target.innerHTML = `<p class="hint">Analysiere Werkstruktur, Pacing &amp; Akt-Balance …</p>`;
+    try {
+      const suggestions = await invoke<StructureSuggestion[]>("structure_suggestions");
+      renderStructureSuggestionsInto(target, suggestions, ctx, closable);
+    } catch (e) {
+      target.innerHTML = `<div class="finding error">${esc(String(e))}</div>`;
+    }
+  };
+
+  $("btn-structure-advice").onclick = () => runStructureAdvice("analysis-output", false);
+  $("btn-corkboard-advice").onclick = () => runStructureAdvice("corkboard-advice-box", true);
 }

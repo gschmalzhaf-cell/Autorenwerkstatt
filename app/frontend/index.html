@@ -11,7 +11,7 @@
         <div class="brand">
           <span class="brand-logo">✒</span>
           <span class="brand-name">Autorenwerkstatt</span>
-          <span id="version-badge" class="badge subtle">v0.3.0</span>
+          <span id="version-badge" class="badge subtle">v0.4.0</span>
         </div>
 
         <div class="project-actions">
@@ -141,8 +141,12 @@
           <section id="view-corkboard" class="view hidden">
             <div class="view-header">
               <h2>Corkboard &amp; Drei-Akt Beat-Sheet</h2>
-              <button id="refresh-corkboard" class="btn small">↻ Aktualisieren</button>
+              <div class="btn-row">
+                <button id="btn-corkboard-advice" class="btn primary small">🧭 Struktur-Vorschläge</button>
+                <button id="refresh-corkboard" class="btn small">↻ Aktualisieren</button>
+              </div>
             </div>
+            <div id="corkboard-advice-box" class="extract-preview hidden" style="margin-bottom:0.85rem"></div>
             <div id="beat-sheet-container" class="beat-sheet"></div>
             <h3 class="section-title">Szenenkarten</h3>
             <div id="corkboard-grid" class="corkboard-grid"></div>
@@ -151,9 +155,13 @@
           <!-- Ansicht: Figuren -->
           <section id="view-characters" class="view hidden">
             <div class="view-header">
-              <h2>Figurenprofile</h2>
-              <button id="btn-new-character" class="btn primary small">+ Neue Figur</button>
+              <h2>Figurenprofile (Manuell &amp; Automatisch)</h2>
+              <div class="btn-row">
+                <button id="btn-auto-characters" class="btn small" title="Figuren automatisch aus allen Szenen erkennen (ohne KI nötig)">✨ Automatisch erkennen</button>
+                <button id="btn-new-character" class="btn primary small">+ Neue Figur</button>
+              </div>
             </div>
+            <div id="auto-chars-preview" class="extract-preview hidden" style="margin-bottom:0.75rem"></div>
             <div class="split-view">
               <div id="character-list" class="item-list"></div>
               <form id="character-form" class="detail-form">
@@ -189,9 +197,13 @@
 
             <div id="world-glossary" class="world-pane">
               <div class="view-header">
-                <h2>Glossar</h2>
-                <button id="btn-new-glossary" class="btn primary small">+ Neuer Begriff</button>
+                <h2>Glossar (Manuell &amp; Automatisch)</h2>
+                <div class="btn-row">
+                  <button id="btn-auto-glossary" class="btn small" title="Fach- & Weltbegriffe automatisch aus allen Szenen erkennen">✨ Automatisch erkennen</button>
+                  <button id="btn-new-glossary" class="btn primary small">+ Neuer Begriff</button>
+                </div>
               </div>
+              <div id="auto-gloss-preview" class="extract-preview hidden" style="margin-bottom:0.75rem"></div>
               <div class="split-view">
                 <div id="glossary-list" class="item-list"></div>
                 <form id="glossary-form" class="detail-form">
@@ -208,9 +220,13 @@
 
             <div id="world-timeline" class="world-pane hidden">
               <div class="view-header">
-                <h2>Timeline</h2>
-                <button id="btn-new-timeline" class="btn primary small">+ Neues Ereignis</button>
+                <h2>Timeline (Manuell &amp; Automatisch)</h2>
+                <div class="btn-row">
+                  <button id="btn-auto-timeline" class="btn small" title="Timeline automatisch aus Zeitmarkern und Textangaben erstellen">✨ Automatisch erstellen</button>
+                  <button id="btn-new-timeline" class="btn primary small">+ Neues Ereignis</button>
+                </div>
               </div>
+              <div id="auto-tl-preview" class="extract-preview hidden" style="margin-bottom:0.75rem"></div>
               <div class="split-view">
                 <div id="timeline-list" class="item-list"></div>
                 <form id="timeline-form" class="detail-form">
@@ -343,6 +359,8 @@
               <button id="btn-analyze-scene" class="btn primary small">Szene analysieren</button>
               <button id="btn-spellcheck" class="btn small">Rechtschreibung</button>
               <button id="btn-continuity" class="btn small">Kontinuität</button>
+              <button id="btn-structure-advice" class="btn small" title="Automatische Strukturverbesserungen vorschlagen">🧭 Struktur-Tipps</button>
+              <button id="btn-auto-world-all" class="btn small" title="Figuren, Glossar & Timeline automatisch erkennen">✨ Auto-Welt-Scan</button>
             </div>
             <div id="analysis-output" class="panel-body">
               <p class="hint">Analysiere die aktuelle Szene auf Stil, Rede, Satzeichen, Trennungen und Rechtschreibung oder prüfe die Werk-Kontinuität.</p>

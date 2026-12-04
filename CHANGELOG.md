@@ -4,6 +4,18 @@ Alle nennenswerten Änderungen an diesem Projekt werden hier dokumentiert.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionierung [Semantic Versioning](https://semver.org/lang/de/).
 
+## [0.4.0] – 2026-12-04
+
+Automatische Erkennung von Figuren, Glossar & Timeline (ohne KI-Zwang, neben der manuellen Pflege), automatischer Struktur-Berater und automatische Einbettung des Changelogs in GitHub-Releases.
+
+### Hinzugefügt
+- **Automatische Figurenerkennung (`✨ Automatisch erkennen`)**: Erkennt Figuren im gesamten Werk lokal (ohne API-Key) über Bühnen-Sprecherzeilen, Redebegleitsätze, Anreden/Titel und wiederkehrende Eigennamen inkl. Fundstellen-Anzahl, Erstauftreten und Kontext-Vorschau. Bestehende manuelle Profile bleiben unberührt; Szenen-Anwesenheiten werden automatisch ergänzt.
+- **Automatisches Glossar (`✨ Automatisch erkennen`)**: Erkennt wiederkehrende Welt-/Fachbegriffe, Komposita und kursiv markierte Begriffe inkl. automatisch abgeleiteter Definition und Szenen-Vorkommen – mit Vorschau & Auswahl, ohne manuelle Glossareinträge zu überschreiben.
+- **Automatische Timeline (`✨ Automatisch erstellen`)**: Extrahiert Zeitmarker, Tageszeiten, Wochentage, Jahreszahlen und relative Zeitübergänge (z. B. „Am nächsten Morgen“, „Drei Tage später“) aus allen Szenen und erzeugt eine chronologische Timeline-Vorschau, ohne manuelle Ereignisse zu duplizieren oder zu überschreiben.
+- **Ein-Klick Auto-Welt-Scan**: Führt Figuren-, Glossar- und Timeline-Erkennung gebündelt im Analyse-Panel aus.
+- **Automatische Strukturverbesserungen (`🧭 Struktur-Vorschläge`)**: Analysiert Drei-Akt-Balance (Wortverteilung Akt 1/2/3), Kapitel- und Szenen-Pacing, Wortziel-Abweichungen, Dialog- vs. Erzählanteil, Figuren-Präsenzlücken und fehlende Metadaten – mit konkreten Handlungsempfehlungen und Klick-Sprung direkt in die betroffene Szene (verfügbar im Analyse-Panel und im Corkboard).
+- **CHANGELOG direkt im GitHub Release**: Der Release-Workflow extrahiert den jeweiligen Versions-Abschnitt automatisch aus `CHANGELOG.md` und schreibt ihn dauerhaft in die GitHub-Release-Beschreibung (auch sichtbar im integrierten In-App-Updater).
+
 ## [0.3.0] – 2026-12-04
 
 Alle 10 Roadmap-ToDos & Vorschläge umgesetzt: Auto-Save & Crash-Recovery, projektweite Suche & Ersetzen, Inline-Markierungen, Drag & Drop, Manuskript-Import, Ein-Klick-Ressourcen-Download, Formatierungs-Toolbar & Split-View, Buchsatz-Export, Multi-Plattform-Builds sowie ZIP-Backup & Git-Integration.
@@ -70,6 +82,7 @@ Erster öffentlicher Release (Windows, MSI + NSIS-Installer).
 - PDF-Export ist ein minimaler Writer (Helvetica, kein komplexes Satz-Layout).
 - CI baut zunächst nur Windows (MSI + NSIS); macOS/Linux folgen.
 
+[0.4.0]: https://github.com/gschmalzhaf-cell/Autorenwerkstatt/releases/tag/app-v0.4.0
 [0.3.0]: https://github.com/gschmalzhaf-cell/Autorenwerkstatt/releases/tag/app-v0.3.0
 [0.2.0]: https://github.com/gschmalzhaf-cell/Autorenwerkstatt/releases/tag/app-v0.2.0
 [0.1.0]: https://github.com/gschmalzhaf-cell/Autorenwerkstatt/releases/tag/app-v0.1.0

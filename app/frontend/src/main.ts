@@ -7,6 +7,7 @@ import {
   checkAndShowRecoveries,
   configureAutoSave,
   getExportOptions,
+  initAutoWorldAndStructureAdvisor,
   initBackupAndGit,
   initEditorEnhancements,
   initImportAndResources,
@@ -1886,6 +1887,12 @@ const featureCtx: FeatureContext = {
     selectedGlossTerm = term;
     switchView("world");
   },
+  refreshWorldViews: () => {
+    renderCharactersView();
+    renderGlossaryView();
+    renderTimelineView();
+    populateSceneMetaControls();
+  },
 };
 
 async function init() {
@@ -1894,6 +1901,7 @@ async function init() {
   initEditorEnhancements(featureCtx);
   initImportAndResources(featureCtx);
   initBackupAndGit(featureCtx);
+  initAutoWorldAndStructureAdvisor(featureCtx);
   try {
     const v = await invoke<string>("get_app_version");
     $("version-badge").textContent = `v${v}`;

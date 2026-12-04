@@ -1576,6 +1576,65 @@ fn git_pull(state: State<AppState>) -> Result<String, String> {
     git_ops::pull(&project.root)
 }
 
+// ---------- Automatische Erkennung (Figuren, Glossar, Timeline) & Struktur-Berater ----------
+
+#[tauri::command]
+fn auto_detect_world(
+    state: State<AppState>,
+) -> Result<autorenwerkstatt_continuity::AutoWorldReport, String> {
+    let guard = lock_state(&state.project)?;
+    let project = guard.as_ref().ok_or("Kein Projekt geöffnet")?;
+    Ok(autorenwerkstatt_continuity::detect_world_all(&project.work))
+}
+
+#[tauri::command]
+fn apply_auto_characters(
+    state: State<AppState>,
+    detected: Vec<autorenwerkstatt_continuity::DetectedCharacter>,
+) -> Result<serde_json::Value, String> {
+    let mut guard = lock_state(&state.project)?;
+    let project = guard.as_mut().ok_or("Kein Projekt geöffnet")?;
+    let (added, updated_scenes) =
+        autorenwerkstatt_continuity::apply_detected_characters(&mut project.work, &detected);
+    storage::save_work_meta(project).map_err(|e| e.to_string())?;
+    Ok(serde_json::json!({ "added": added, "updated_scenes": updated_scenes }))
+}
+
+#[tauri::command]
+fn apply_auto_glossary(
+    state: State<AppState>,
+    detected: Vec<autorenwerkstatt_continuity::DetectedGlossaryTerm>,
+) -> Result<usize, String> {
+    let mut guard = lock_state(&state.project)?;
+    let project = guard.as_mut().ok_or("Kein Projekt geöffnet")?;
+    let added = autorenwerkstatt_continuity::apply_detected_glossary(&mut project.work, &detected);
+    storage::save_work_meta(project).map_err(|e| e.to_string())?;
+    Ok(added)
+}
+
+#[tauri::command]
+fn apply_auto_timeline(
+    state: State<AppState>,
+    detected: Vec<autorenwerkstatt_continuity::DetectedTimelineEvent>,
+) -> Result<usize, String> {
+    let mut guard = lock_state(&state.project)?;
+    let project = guard.as_mut().ok_or("Kein Projekt geöffnet")?;
+    let added = autorenwerkstatt_continuity::apply_detected_timeline(&mut project.work, &detected);
+    storage::save_work_meta(project).map_err(|e| e.to_string())?;
+    Ok(added)
+}
+
+#[tauri::command]
+fn structure_suggestions(
+    state: State<AppState>,
+) -> Result<Vec<autorenwerkstatt_continuity::StructureSuggestion>, String> {
+    let guard = lock_state(&state.project)?;
+    let project = guard.as_ref().ok_or("Kein Projekt geöffnet")?;
+    Ok(autorenwerkstatt_continuity::suggest_structure_improvements(
+        &project.work,
+    ))
+}
+
 fn default_models_dir() -> PathBuf {
     let base = std::env::var_os("APPDATA")
         .map(PathBuf::from)
@@ -1649,6 +1708,12 @@ fn main() {
             git_log,
             git_push,
             git_pull,
+            // Automatische Erkennung & Struktur-Berater
+            auto_detect_world,
+            apply_auto_characters,
+            apply_auto_glossary,
+            apply_auto_timeline,
+            structure_suggestions,
             // Figuren, Glossar, Timeline
             upsert_character,
             delete_character,

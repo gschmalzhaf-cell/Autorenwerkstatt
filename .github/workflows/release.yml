@@ -37,6 +37,22 @@ jobs:
           cache: "npm"
           cache-dependency-path: app/frontend/package-lock.json
 
+      - name: extract release changelog
+        id: changelog
+        shell: bash
+        run: |
+          node -e '
+            const fs = require("fs");
+            const conf = JSON.parse(fs.readFileSync("app/tauri.conf.json", "utf8"));
+            const ver = conf.version;
+            const md = fs.readFileSync("CHANGELOG.md", "utf8");
+            const escaped = ver.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            const re = new RegExp(`^## \\[${escaped}\\][\\s\\S]*?(?=^## \\[|^\\[${escaped}\\]:|$(?!\\n))`, "m");
+            const m = md.match(re);
+            const body = m ? m[0].trim() : `Autorenwerkstatt v${ver}\n\nSiehe CHANGELOG.md für alle Änderungen.`;
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `body<<EOF_CHANGELOG\n${body}\nEOF_CHANGELOG\n`);
+          '
+
       - name: install Rust stable
         uses: dtolnay/rust-toolchain@stable
 
@@ -59,7 +75,7 @@ jobs:
         with:
           tagName: app-v__VERSION__
           releaseName: "Autorenwerkstatt v__VERSION__"
-          releaseBody: "Siehe CHANGELOG.md für alle Änderungen. Installer unten herunterladen oder direkt über den integrierten Updater aktualisieren."
+          releaseBody: ${{ steps.changelog.outputs.body }}
           releaseDraft: false
           prerelease: false
           args: ${{ matrix.args }}

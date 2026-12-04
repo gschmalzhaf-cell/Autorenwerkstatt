@@ -1,4 +1,15 @@
-//! Kontinuitätsprüfungen auf Basis von Figurenprofilen, Glossar und Timeline.
+//! Kontinuitätsprüfungen auf Basis von Figurenprofilen, Glossar und Timeline,
+//! automatische Erkennung (Figuren/Glossar/Timeline) und Struktur-Berater.
+
+pub mod auto_extract;
+pub mod structure_advisor;
+
+pub use auto_extract::{
+    apply_detected_characters, apply_detected_glossary, apply_detected_timeline,
+    detect_characters, detect_glossary, detect_timeline, detect_world_all, AutoWorldReport,
+    DetectedCharacter, DetectedGlossaryTerm, DetectedTimelineEvent,
+};
+pub use structure_advisor::{suggest_structure_improvements, StructureSuggestion};
 
 use autorenwerkstatt_core::{SceneCard, SceneRef, Work};
 use serde::{Deserialize, Serialize};

@@ -82,3 +82,4 @@ Einstellungen, CPU-Pfad ist Default. Das Modell wird über die Einstellungen
 - [x] **Erweiterter Buchsatz-Export**: Seitenformate (A4, A5, Taschenbuch 125×190 mm), Schriftarten (Helvetica, Times-Roman, Courier), Schriftgröße, Kopf-/Fußzeilen mit Seitenzahlen, Inhaltsverzeichnis, Autor-Metadaten und EPUB-Cover-Bild.
 - [x] **Plattform-Builds & Signierung**: GitHub-Actions-Release-Matrix für Windows (MSI + NSIS), macOS (`.dmg`) und Linux (`.AppImage`/`.deb`) inkl. optionaler Tauri-Signing-Unterstützung.
 - [x] **Projekt-Backup & Git-Integration**: Ein-Klick-ZIP-Backup sowie Git-Status, Init, Commit, Log, Pull & Push direkt in der GUI.
+- [x] **Automatische Erkennung & Struktur-Berater (v0.4.0)**: Automatische lokale Erkennung von Figuren, Glossar und Timeline (neben der manuellen Pflege) sowie automatische Strukturverbesserungs-Vorschläge (Drei-Akt-Balance, Pacing, Dialog-Anteil, Figuren-Lücken, Vollständigkeit).
