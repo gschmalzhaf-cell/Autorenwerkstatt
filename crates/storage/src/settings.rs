@@ -30,6 +30,10 @@ pub struct AppSettings {
     pub dark_mode: bool,
     pub focus_mode: bool,
     pub daily_word_goal: u64,
+    /// Beim App-Start automatisch nach GitHub-Releases suchen.
+    pub auto_check_updates: bool,
+    /// Zuletzt geöffnetes Projektverzeichnis.
+    pub last_project_path: String,
 }
 
 impl Default for AppSettings {
@@ -55,6 +59,8 @@ impl Default for AppSettings {
             dark_mode: true,
             focus_mode: false,
             daily_word_goal: 500,
+            auto_check_updates: true,
+            last_project_path: String::new(),
         }
     }
 }

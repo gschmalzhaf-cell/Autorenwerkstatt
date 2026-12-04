@@ -1,62 +1,540 @@
 <!doctype html>
-<html lang="de">
+<html lang="de" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Autorenwerkstatt</title>
   </head>
   <body>
-    <div id="app">
-      <aside id="sidebar">
-        <h1>Autorenwerkstatt</h1>
-        <div class="project-bar">
-          <input id="project-path" placeholder="/pfad/zum/projekt" />
-          <button id="open-project">Öffnen</button>
+    <div id="shell">
+      <header id="topbar">
+        <div class="brand">
+          <span class="brand-logo">✒</span>
+          <span class="brand-name">Autorenwerkstatt</span>
+          <span id="version-badge" class="badge subtle">v0.2.0</span>
         </div>
-        <div class="project-bar">
-          <button id="open-settings">⚙ Einstellungen</button>
-          <button id="toggle-theme">◐ Hell/Dunkel</button>
-          <button id="toggle-focus">Fokus</button>
+
+        <div class="project-actions">
+          <button id="btn-new-project" class="btn primary" title="Neues Projekt anlegen">+ Neu</button>
+          <button id="btn-open-project" class="btn" title="Vorhandenes Projekt öffnen">📂 Öffnen</button>
+          <button id="btn-work-meta" class="btn hidden" title="Werk-Titel und Typ bearbeiten">✎ Werk</button>
+          <span id="work-badge" class="work-badge hidden"></span>
         </div>
-        <div id="structure" class="structure"></div>
-      </aside>
-      <main id="editor-pane">
-        <div id="editor-toolbar">
-          <span id="scene-title"></span>
-          <span id="word-count"></span>
-          <button id="save-scene">Speichern</button>
-          <button id="analyze">Analyse</button>
-          <button id="continuity">Kontinuität</button>
+
+        <nav id="main-tabs" class="tabs" role="tablist">
+          <button class="tab active" data-view="editor">Schreiben</button>
+          <button class="tab" data-view="corkboard">Corkboard</button>
+          <button class="tab" data-view="characters">Figuren</button>
+          <button class="tab" data-view="world">Glossar &amp; Timeline</button>
+          <button class="tab" data-view="publish">Statistik &amp; Export</button>
+        </nav>
+
+        <div class="top-utils">
+          <button id="toggle-focus" class="btn icon-btn" title="Fokus-Modus (Seitenleisten ausblenden)">⛶ Fokus</button>
+          <button id="toggle-theme" class="btn icon-btn" title="Hell/Dunkel umschalten">◐</button>
+          <button id="open-updater" class="btn icon-btn" title="Nach Updates suchen">
+            ↻ Updates <span id="update-dot" class="dot hidden"></span>
+          </button>
+          <button id="open-settings" class="btn icon-btn" title="Einstellungen">⚙</button>
         </div>
-        <textarea id="editor" spellcheck="true" placeholder="Hier schreiben …"></textarea>
-      </main>
-      <aside id="panel">
-        <div id="panel-content"><p class="hint">Analyse- und Kontinuitäts Ergebnisse erscheinen hier.</p></div>
-      </aside>
+      </header>
+
+      <div id="app">
+        <!-- Linke Seitenleiste: Strukturbaum -->
+        <aside id="sidebar">
+          <div class="sidebar-header">
+            <h2>Struktur</h2>
+            <button id="btn-add-part" class="btn small hidden" title="Neuen Teil / Akt anlegen">+ Teil</button>
+          </div>
+          <div id="structure" class="structure">
+            <div class="empty-state">
+              <p>Kein Projekt geöffnet.</p>
+              <p class="hint">Lege ein neues Projekt an oder öffne einen vorhandenen Projektordner.</p>
+            </div>
+          </div>
+        </aside>
+
+        <!-- Hauptbereich -->
+        <main id="main-area">
+          <!-- Ansicht: Schreiben -->
+          <section id="view-editor" class="view active">
+            <div id="editor-empty" class="welcome-card">
+              <h2>Willkommen in Gideon's Autorenwerkstatt</h2>
+              <p>Wähle links eine Szene aus, oder starte direkt mit einem neuen Werk.</p>
+              <div class="welcome-actions">
+                <button id="welcome-new" class="btn primary">+ Neues Projekt erstellen</button>
+                <button id="welcome-open" class="btn">📂 Projektordner öffnen</button>
+                <button id="welcome-last" class="btn hidden">↩ Zuletzt geöffnetes Projekt</button>
+              </div>
+            </div>
+
+            <div id="editor-workspace" class="editor-workspace hidden">
+              <div id="editor-toolbar">
+                <input id="scene-title-input" class="scene-title-input" placeholder="Szenentitel …" />
+                <select id="scene-status-select" title="Status der Szene">
+                  <option value="draft">Entwurf</option>
+                  <option value="revised">Überarbeitet</option>
+                  <option value="done">Fertig</option>
+                </select>
+                <button id="toggle-scene-meta" class="btn small" title="Szenen-Metadaten ein-/ausblenden">Meta ▾</button>
+                <span id="word-count" class="stat-pill">0 Wörter</span>
+                <span id="dirty-indicator" class="dirty-dot hidden" title="Ungespeicherte Änderungen">●</span>
+                <button id="save-scene" class="btn primary small" title="Szene speichern (Strg+S)">💾 Speichern</button>
+              </div>
+
+              <div id="scene-meta-drawer" class="meta-drawer hidden">
+                <div class="meta-grid">
+                  <label>
+                    Perspektive (POV)
+                    <select id="scene-pov-select"><option value="">— Keine —</option></select>
+                  </label>
+                  <label>
+                    Zeitmarker (z. B. Tag 1, Morgen)
+                    <input id="scene-time-input" placeholder="Tag 1, Morgen" />
+                  </label>
+                  <label class="full-span">
+                    Zusammenfassung (für Corkboard)
+                    <input id="scene-summary-input" placeholder="Kurzbeschreibung der Szene …" />
+                  </label>
+                  <div class="full-span">
+                    <span class="field-label">Anwesende Figuren</span>
+                    <div id="scene-present-list" class="chip-picker"></div>
+                  </div>
+                </div>
+              </div>
+
+              <textarea id="editor" spellcheck="true" placeholder="Hier schreiben … (Strg+S zum Speichern)"></textarea>
+            </div>
+          </section>
+
+          <!-- Ansicht: Corkboard & Beat-Sheet -->
+          <section id="view-corkboard" class="view hidden">
+            <div class="view-header">
+              <h2>Corkboard &amp; Drei-Akt Beat-Sheet</h2>
+              <button id="refresh-corkboard" class="btn small">↻ Aktualisieren</button>
+            </div>
+            <div id="beat-sheet-container" class="beat-sheet"></div>
+            <h3 class="section-title">Szenenkarten</h3>
+            <div id="corkboard-grid" class="corkboard-grid"></div>
+          </section>
+
+          <!-- Ansicht: Figuren -->
+          <section id="view-characters" class="view hidden">
+            <div class="view-header">
+              <h2>Figurenprofile</h2>
+              <button id="btn-new-character" class="btn primary small">+ Neue Figur</button>
+            </div>
+            <div class="split-view">
+              <div id="character-list" class="item-list"></div>
+              <form id="character-form" class="detail-form">
+                <input type="hidden" id="char-id" />
+                <label>Name <input id="char-name" required placeholder="z. B. Clara Winter" /></label>
+                <label>Aliase (kommagetrennt) <input id="char-aliases" placeholder="z. B. Die Krähe, Fräulein Winter" /></label>
+                <label>Merkmale (kommagetrennt) <input id="char-traits" placeholder="z. B. scharfsinnig, ungeduldig" /></label>
+                <label>Entwicklungsbogen (Arc) <textarea id="char-arc" rows="3" placeholder="Wie verändert sich die Figur im Werk?"></textarea></label>
+                <label>Erstes Auftreten
+                  <select id="char-first-app"><option value="">— Nicht festgelegt —</option></select>
+                </label>
+                <div class="sub-box">
+                  <div class="sub-box-head">
+                    <span>Beziehungen</span>
+                    <button type="button" id="btn-add-relation" class="btn tiny">+ Beziehung</button>
+                  </div>
+                  <div id="char-relations-list"></div>
+                </div>
+                <div class="form-actions">
+                  <button type="submit" class="btn primary">Figur speichern</button>
+                  <button type="button" id="btn-delete-character" class="btn danger hidden">Löschen</button>
+                </div>
+              </form>
+            </div>
+          </section>
+
+          <!-- Ansicht: Glossar & Timeline -->
+          <section id="view-world" class="view hidden">
+            <div class="sub-tabs">
+              <button class="sub-tab active" data-world="glossary">Glossar</button>
+              <button class="sub-tab" data-world="timeline">Timeline</button>
+            </div>
+
+            <div id="world-glossary" class="world-pane">
+              <div class="view-header">
+                <h2>Glossar</h2>
+                <button id="btn-new-glossary" class="btn primary small">+ Neuer Begriff</button>
+              </div>
+              <div class="split-view">
+                <div id="glossary-list" class="item-list"></div>
+                <form id="glossary-form" class="detail-form">
+                  <input type="hidden" id="gloss-orig-term" />
+                  <label>Begriff <input id="gloss-term" required placeholder="z. B. Ätherkompass" /></label>
+                  <label>Definition <textarea id="gloss-def" rows="5" placeholder="Erklärung, Herkunft, Regeln …"></textarea></label>
+                  <div class="form-actions">
+                    <button type="submit" class="btn primary">Eintrag speichern</button>
+                    <button type="button" id="btn-delete-glossary" class="btn danger hidden">Löschen</button>
+                  </div>
+                </form>
+              </div>
+            </div>
+
+            <div id="world-timeline" class="world-pane hidden">
+              <div class="view-header">
+                <h2>Timeline</h2>
+                <button id="btn-new-timeline" class="btn primary small">+ Neues Ereignis</button>
+              </div>
+              <div class="split-view">
+                <div id="timeline-list" class="item-list"></div>
+                <form id="timeline-form" class="detail-form">
+                  <input type="hidden" id="tl-id" />
+                  <label>Titel <input id="tl-title" required placeholder="z. B. Brand im Hafen" /></label>
+                  <label>Zeitmarker <input id="tl-marker" required placeholder="z. B. Tag 2, Abend" /></label>
+                  <label>Beschreibung <textarea id="tl-desc" rows="4" placeholder="Was passiert?"></textarea></label>
+                  <div>
+                    <span class="field-label">Verknüpfte Szenen</span>
+                    <div id="tl-scenes-picker" class="chip-picker"></div>
+                  </div>
+                  <div class="form-actions">
+                    <button type="submit" class="btn primary">Ereignis speichern</button>
+                    <button type="button" id="btn-delete-timeline" class="btn danger hidden">Löschen</button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          </section>
+
+          <!-- Ansicht: Statistik & Export -->
+          <section id="view-publish" class="view hidden">
+            <div class="publish-grid">
+              <div class="card">
+                <div class="card-head">
+                  <h2>Schreibstatistik</h2>
+                  <button id="refresh-stats" class="btn small">↻ Aktualisieren</button>
+                </div>
+                <div id="stats-summary" class="stats-cards"></div>
+                <div class="goal-wrap">
+                  <div class="goal-label"><span>Tagesziel</span><span id="goal-text">0 / 500 Wörter</span></div>
+                  <div class="progress"><div id="goal-bar" class="progress-bar"></div></div>
+                </div>
+                <div id="stats-chart" class="stats-chart"></div>
+              </div>
+
+              <div class="card">
+                <h2>Export &amp; Veröffentlichung</h2>
+                <div class="export-controls">
+                  <select id="export-format">
+                    <option value="epub">EPUB 3 (E-Book .epub)</option>
+                    <option value="pdf">PDF (.pdf)</option>
+                    <option value="markdown">Markdown (.md)</option>
+                    <option value="txt">Plain Text (.txt)</option>
+                    <option value="stage">Bühnenmanuskript (.txt)</option>
+                  </select>
+                  <button id="btn-export-file" class="btn primary">💾 Als Datei exportieren</button>
+                  <button id="btn-export-preview" class="btn">👁 Text-Vorschau</button>
+                </div>
+                <pre id="export-preview" class="code-preview hidden"></pre>
+              </div>
+
+              <div class="card full-span">
+                <div class="card-head">
+                  <h2>Serien-Kontext-Export (für Folgebände)</h2>
+                  <div class="btn-row">
+                    <button id="btn-series-generate" class="btn small">Generieren</button>
+                    <button id="btn-series-copy" class="btn small">Kopieren</button>
+                    <button id="btn-series-save" class="btn small">💾 Speichern (.md)</button>
+                  </div>
+                </div>
+                <pre id="series-preview" class="code-preview">Klicke auf „Generieren“, um Figuren, Glossar und Timeline als kompakten Serien-Kontext auszugeben.</pre>
+              </div>
+            </div>
+          </section>
+        </main>
+
+        <!-- Rechtes Kontext-Panel -->
+        <aside id="panel">
+          <div class="panel-tabs">
+            <button class="panel-tab active" data-panel="analysis">Analyse</button>
+            <button class="panel-tab" data-panel="review">Review</button>
+            <button class="panel-tab" data-panel="ai">KI</button>
+            <button class="panel-tab" data-panel="thesaurus">Thesaurus</button>
+            <button class="panel-tab" data-panel="history">Historie</button>
+          </div>
+
+          <!-- Panel: Analyse -->
+          <div id="panel-analysis" class="panel-pane active">
+            <div class="btn-row wrap">
+              <button id="btn-analyze-scene" class="btn primary small">Szene analysieren</button>
+              <button id="btn-spellcheck" class="btn small">Rechtschreibung</button>
+              <button id="btn-continuity" class="btn small">Kontinuität</button>
+            </div>
+            <div id="analysis-output" class="panel-body">
+              <p class="hint">Analysiere die aktuelle Szene auf Stil, Rede, Satzeichen, Trennungen und Rechtschreibung oder prüfe die Werk-Kontinuität.</p>
+            </div>
+          </div>
+
+          <!-- Panel: Review-Queue -->
+          <div id="panel-review" class="panel-pane hidden">
+            <div class="btn-row wrap">
+              <button id="btn-enqueue-review" class="btn primary small">Szene einreihen</button>
+              <button id="btn-refresh-review" class="btn small">↻</button>
+              <button id="btn-clear-review" class="btn small">Erledigte leeren</button>
+            </div>
+            <div id="review-list" class="panel-body">
+              <p class="hint">Vorschläge erscheinen hier – nichts wird ohne deine Bestätigung geändert.</p>
+            </div>
+          </div>
+
+          <!-- Panel: KI & Prompts -->
+          <div id="panel-ai" class="panel-pane hidden">
+            <div id="ai-status-bar" class="ai-status">KI-Status wird geladen …</div>
+            <div class="ai-section">
+              <div class="sub-box-head">
+                <strong>Prompt-Bibliothek</strong>
+                <button id="btn-manage-prompts" class="btn tiny">✎ Verwalten</button>
+              </div>
+              <div class="btn-row">
+                <select id="ai-prompt-select"></select>
+                <button id="btn-apply-prompt" class="btn small">Einfügen</button>
+              </div>
+              <label>Aufgabe (Routing)
+                <select id="ai-task-select">
+                  <option value="style_feedback">Stil-Feedback</option>
+                  <option value="summarize">Zusammenfassen</option>
+                  <option value="dialogue_attribution">Dialog / Rede</option>
+                  <option value="punctuation_review">Satzeichen-Review</option>
+                  <option value="continuity_check">Kontinuitäts-Check</option>
+                  <option value="chat">Freier Chat</option>
+                </select>
+              </label>
+              <label>System-Hinweis (optional)
+                <input id="ai-system-input" placeholder="z. B. Du bist ein präziser Lektor." />
+              </label>
+              <label>Prompt
+                <textarea id="ai-user-input" rows="4" placeholder="Anweisung an die KI …"></textarea>
+              </label>
+              <div class="btn-row wrap">
+                <button id="btn-ai-run" class="btn primary small">▶ Ausführen</button>
+                <button id="btn-ai-extract" class="btn small" title="Figuren & Glossar aus aktueller Szene extrahieren">✨ Figuren/Glossar extrahieren</button>
+              </div>
+              <div id="ai-output-wrap" class="ai-output-wrap hidden">
+                <pre id="ai-output" class="code-preview"></pre>
+                <div class="btn-row">
+                  <button id="btn-ai-copy" class="btn tiny">Kopieren</button>
+                  <button id="btn-ai-insert" class="btn tiny">In Szene einfügen</button>
+                </div>
+              </div>
+              <div id="extract-preview" class="extract-preview hidden"></div>
+            </div>
+          </div>
+
+          <!-- Panel: Thesaurus -->
+          <div id="panel-thesaurus" class="panel-pane hidden">
+            <div class="btn-row">
+              <input id="thes-query" placeholder="Wort nachschlagen …" />
+              <select id="thes-register" title="Register-Filter">
+                <option value="">Alle</option>
+                <option value="lower">Klein</option>
+                <option value="upper">Groß</option>
+              </select>
+              <button id="btn-thes-lookup" class="btn primary small">🔍</button>
+            </div>
+            <div id="thes-results" class="panel-body">
+              <p class="hint">Synonyme anklicken, um sie an der Cursor-Position einzufügen.</p>
+            </div>
+          </div>
+
+          <!-- Panel: Historie / Snapshots -->
+          <div id="panel-history" class="panel-pane hidden">
+            <div class="btn-row">
+              <button id="btn-refresh-snaps" class="btn small">↻ Snapshots laden</button>
+            </div>
+            <div id="snapshots-list" class="panel-body">
+              <p class="hint">Beim Speichern einer geänderten Szene wird automatisch ein Snapshot angelegt.</p>
+            </div>
+            <div id="diff-output" class="diff-box hidden"></div>
+          </div>
+        </aside>
+      </div>
     </div>
-    <div id="settings-modal" class="modal hidden">
+
+    <!-- Modal: Neues Projekt -->
+    <div id="new-project-modal" class="modal hidden">
       <div class="modal-box">
-        <h2>Einstellungen</h2>
-        <label>Mistral-API-Key <input id="set-api-key" type="password" placeholder="sk-…" /></label>
-        <label>Mistral-Modell <input id="set-model" placeholder="mistral-small-latest" /></label>
-        <label class="row"><input id="set-local" type="checkbox" /> Lokale KI aktiv (llama.cpp, im Prozess)</label>
-        <label>Lokales Modell (GGUF, leer = Auto-Download) <input id="set-model-file" placeholder="Pfad zur .gguf" /></label>
-        <label class="row"><input id="set-autodl" type="checkbox" checked /> Modell automatisch herunterladen</label>
-        <label>GPU-Layer (0 = CPU) <input id="set-gpu" type="number" min="0" value="0" /></label>
-        <label>Wörterbuch (Rechtschreibung) <input id="set-dict" placeholder="/pfad/woerter.txt" /></label>
-        <label>Thesaurus (OpenThesaurus .dat) <input id="set-thes" placeholder="/pfad/thesaurus.dat" /></label>
-        <label>nlprule Rules (.bin) <input id="set-rules" placeholder="/pfad/de_rules.bin" /></label>
-        <label>nlprule Tokenizer (.bin) <input id="set-tok" placeholder="/pfad/de_tokenizer.bin" /></label>
-        <label>Tägliches Wortziel <input id="set-goal" type="number" min="0" value="500" /></label>
-        <label class="row"><input id="set-dark" type="checkbox" checked /> Dark Mode</label>
-        <div id="settings-progress" class="progress hidden"><div id="settings-progress-bar"></div></div>
-        <p id="settings-status"></p>
+        <h2>Neues Projekt anlegen</h2>
+        <label>Titel des Werks <input id="np-title" placeholder="z. B. Die Stadt im Nebel" /></label>
+        <label>Werk-Typ
+          <select id="np-kind">
+            <option value="novel">Roman / Prosa</option>
+            <option value="stage">Theaterstück / Bühne</option>
+          </select>
+        </label>
+        <label>Zielordner (leer oder neu)
+          <div class="input-with-btn">
+            <input id="np-path" placeholder="Ordner auswählen …" />
+            <button type="button" id="np-pick-folder" class="btn small">📂 Wählen</button>
+          </div>
+        </label>
         <div class="modal-actions">
-          <button id="apply-settings">Ein-Klick übernehmen</button>
-          <button id="close-settings">Schließen</button>
+          <button id="np-create" class="btn primary">Projekt erstellen</button>
+          <button class="btn modal-close" data-close="new-project-modal">Abbrechen</button>
         </div>
       </div>
     </div>
+
+    <!-- Modal: Werk-Metadaten -->
+    <div id="work-meta-modal" class="modal hidden">
+      <div class="modal-box">
+        <h2>Werk-Einstellungen</h2>
+        <label>Titel <input id="wm-title" /></label>
+        <label>Werk-Typ
+          <select id="wm-kind">
+            <option value="novel">Roman / Prosa</option>
+            <option value="stage">Theaterstück / Bühne</option>
+          </select>
+        </label>
+        <div class="modal-actions">
+          <button id="wm-save" class="btn primary">Speichern</button>
+          <button class="btn modal-close" data-close="work-meta-modal">Abbrechen</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal: Kapitel bearbeiten -->
+    <div id="chapter-modal" class="modal hidden">
+      <div class="modal-box">
+        <h2>Kapitel bearbeiten</h2>
+        <input type="hidden" id="cm-id" />
+        <label>Kapiteltitel <input id="cm-title" /></label>
+        <label>Wortziel (optional) <input id="cm-target" type="number" min="0" placeholder="z. B. 3000" /></label>
+        <label>Status
+          <select id="cm-status">
+            <option value="draft">Entwurf</option>
+            <option value="revised">Überarbeitet</option>
+            <option value="done">Fertig</option>
+          </select>
+        </label>
+        <div class="modal-actions">
+          <button id="cm-save" class="btn primary">Speichern</button>
+          <button class="btn modal-close" data-close="chapter-modal">Abbrechen</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal: Prompt-Bibliothek verwalten -->
+    <div id="prompts-modal" class="modal hidden">
+      <div class="modal-box wide">
+        <h2>Prompt-Bibliothek verwalten</h2>
+        <p class="hint">Nutze <code>{scene}</code> als Platzhalter für den Text der aktuellen Szene.</p>
+        <div id="prompts-editor-list" class="prompts-editor-list"></div>
+        <button id="btn-add-prompt-row" class="btn small">+ Neuen Prompt hinzufügen</button>
+        <div class="modal-actions">
+          <button id="btn-save-prompts" class="btn primary">Bibliothek speichern</button>
+          <button class="btn modal-close" data-close="prompts-modal">Schließen</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal: Einstellungen -->
+    <div id="settings-modal" class="modal hidden">
+      <div class="modal-box wide">
+        <h2>Einstellungen</h2>
+
+        <fieldset class="settings-group">
+          <legend>Mistral-API (Cloud-KI)</legend>
+          <label>Mistral-API-Key <input id="set-api-key" type="password" placeholder="sk-…" /></label>
+          <label>Mistral-Modell <input id="set-model" placeholder="mistral-small-latest" /></label>
+        </fieldset>
+
+        <fieldset class="settings-group">
+          <legend>Lokale KI (llama.cpp, im Prozess)</legend>
+          <label class="row"><input id="set-local" type="checkbox" /> Lokale KI aktivieren</label>
+          <label>Lokales Modell (GGUF, leer = Auto-Download)
+            <div class="input-with-btn">
+              <input id="set-model-file" placeholder="Pfad zur .gguf" />
+              <button type="button" class="btn small pick-file-btn" data-target="set-model-file" data-ext="gguf">📂</button>
+            </div>
+          </label>
+          <label class="row"><input id="set-autodl" type="checkbox" checked /> Modell automatisch herunterladen</label>
+          <div class="btn-row">
+            <label style="flex:1">GPU-Layer (0 = CPU) <input id="set-gpu" type="number" min="0" value="0" /></label>
+            <button type="button" id="btn-download-model" class="btn small" style="align-self:flex-end">⬇ Modell jetzt laden</button>
+          </div>
+        </fieldset>
+
+        <fieldset class="settings-group">
+          <legend>KI-Routing (bevorzugter Provider je Aufgabe)</legend>
+          <div class="routing-grid">
+            <label>Satzeichen-Review <select id="route-punctuation_review"><option value="local">Lokal</option><option value="mistral">Mistral</option></select></label>
+            <label>Rede-Zuordnung <select id="route-dialogue_attribution"><option value="local">Lokal</option><option value="mistral">Mistral</option></select></label>
+            <label>Stil-Feedback <select id="route-style_feedback"><option value="mistral">Mistral</option><option value="local">Lokal</option></select></label>
+            <label>Figuren-Extraktion <select id="route-character_extraction"><option value="mistral">Mistral</option><option value="local">Lokal</option></select></label>
+            <label>Glossar-Extraktion <select id="route-glossary_extraction"><option value="mistral">Mistral</option><option value="local">Lokal</option></select></label>
+            <label>Zusammenfassung <select id="route-summarize"><option value="mistral">Mistral</option><option value="local">Lokal</option></select></label>
+          </div>
+        </fieldset>
+
+        <fieldset class="settings-group">
+          <legend>Handwerk-Ressourcen (lokale Dateien)</legend>
+          <label>Wörterbuch (Rechtschreibung .txt)
+            <div class="input-with-btn">
+              <input id="set-dict" placeholder="/pfad/woerter.txt" />
+              <button type="button" class="btn small pick-file-btn" data-target="set-dict" data-ext="txt">📂</button>
+            </div>
+          </label>
+          <label>Thesaurus (OpenThesaurus .dat)
+            <div class="input-with-btn">
+              <input id="set-thes" placeholder="/pfad/thesaurus.dat" />
+              <button type="button" class="btn small pick-file-btn" data-target="set-thes" data-ext="dat">📂</button>
+            </div>
+          </label>
+          <label>nlprule Rules (.bin)
+            <div class="input-with-btn">
+              <input id="set-rules" placeholder="/pfad/de_rules.bin" />
+              <button type="button" class="btn small pick-file-btn" data-target="set-rules" data-ext="bin">📂</button>
+            </div>
+          </label>
+          <label>nlprule Tokenizer (.bin)
+            <div class="input-with-btn">
+              <input id="set-tok" placeholder="/pfad/de_tokenizer.bin" />
+              <button type="button" class="btn small pick-file-btn" data-target="set-tok" data-ext="bin">📂</button>
+            </div>
+          </label>
+        </fieldset>
+
+        <fieldset class="settings-group">
+          <legend>Darstellung, Ziel &amp; Updates</legend>
+          <label>Tägliches Wortziel <input id="set-goal" type="number" min="0" value="500" /></label>
+          <label class="row"><input id="set-dark" type="checkbox" checked /> Dark Mode</label>
+          <label class="row"><input id="set-auto-update" type="checkbox" checked /> Beim Start automatisch nach Updates suchen</label>
+        </fieldset>
+
+        <div id="settings-progress" class="progress hidden"><div id="settings-progress-bar" class="progress-bar"></div></div>
+        <p id="settings-status" class="status-text"></p>
+        <div class="modal-actions">
+          <button id="apply-settings" class="btn primary">Ein-Klick übernehmen</button>
+          <button class="btn modal-close" data-close="settings-modal">Schließen</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal: Updater -->
+    <div id="update-modal" class="modal hidden">
+      <div class="modal-box">
+        <h2>Software-Updates</h2>
+        <p id="update-current-info" class="hint"></p>
+        <div id="update-result" class="update-result">
+          <p class="hint">Klicke auf „Jetzt prüfen“, um nach neuen Releases auf GitHub zu suchen.</p>
+        </div>
+        <div id="update-progress" class="progress hidden"><div id="update-progress-bar" class="progress-bar"></div></div>
+        <p id="update-status" class="status-text"></p>
+        <div class="modal-actions">
+          <button id="btn-check-update" class="btn">↻ Jetzt prüfen</button>
+          <button id="btn-install-update" class="btn primary hidden">⬇ Herunterladen &amp; Installieren</button>
+          <button id="btn-open-release" class="btn hidden">🌐 Auf GitHub öffnen</button>
+          <button class="btn modal-close" data-close="update-modal">Schließen</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast-container" class="toast-container"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

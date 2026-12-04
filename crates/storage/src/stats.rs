@@ -41,7 +41,19 @@ pub fn today_day() -> u64 {
 
 /// Erfasst die aktuelle Gesamtwortzahl für heute.
 pub fn record_word_count(root: &Path, total_words: u64) -> Result<Stats> {
+    record_word_count_with_goal(root, total_words, None)
+}
+
+/// Erfasst die aktuelle Gesamtwortzahl für heute und aktualisiert optional das Tagesziel.
+pub fn record_word_count_with_goal(
+    root: &Path,
+    total_words: u64,
+    daily_goal: Option<u64>,
+) -> Result<Stats> {
     let mut stats = load_stats(root)?;
+    if let Some(goal) = daily_goal {
+        stats.daily_goal = Some(goal);
+    }
     let day = today_day();
     match stats.entries.iter_mut().find(|e| e.day == day) {
         Some(e) => e.words = total_words,

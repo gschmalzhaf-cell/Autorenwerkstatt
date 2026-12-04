@@ -3,4 +3,5 @@
 /dist
 app/frontend/dist
 app/frontend/node_modules
+app/gen
 *.tmp

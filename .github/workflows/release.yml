@@ -47,7 +47,7 @@ jobs:
         with:
           tagName: app-v__VERSION__
           releaseName: "Autorenwerkstatt v__VERSION__"
-          releaseBody: "Siehe CHANGELOG.md für Änderungen. Assets unten herunterladen und installieren."
-          releaseDraft: true
+          releaseBody: "Siehe CHANGELOG.md für alle Änderungen. Installer unten herunterladen oder direkt über den integrierten Updater aktualisieren."
+          releaseDraft: false
           prerelease: false
           args: ${{ matrix.args }}

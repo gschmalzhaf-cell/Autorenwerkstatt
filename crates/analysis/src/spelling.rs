@@ -69,7 +69,7 @@ impl Dictionary {
                 i = j;
                 sentence_start = false;
             } else {
-                if c.is_whitespace() || matches!(c, '.' | '!' | '?' | ':' | ';') {
+                if matches!(c, '.' | '!' | '?' | ':' | ';' | '\n') {
                     sentence_start = true;
                 }
                 i += c.len_utf8();
@@ -80,13 +80,11 @@ impl Dictionary {
 
     /// Vorschläge per Levenshtein-Distanz <= 2 (gedeckelt, damit es schnell bleibt).
     pub fn suggest(&self, word: &str) -> Vec<String> {
+        let word_chars = word.chars().count();
         let mut out: Vec<(String, usize)> = self
             .words
             .iter()
-            .filter(|w| {
-                let len_diff = (w.len() as isize - word.len() as isize).unsigned_abs();
-                len_diff <= 2
-            })
+            .filter(|w| w.chars().count().abs_diff(word_chars) <= 2)
             .map(|w| (w.clone(), levenshtein_capped(word, w, 3)))
             .filter(|(_, d)| *d <= 2)
             .collect();
@@ -137,7 +135,7 @@ mod tests {
     #[test]
     fn capitalized_mid_sentence_is_allowed() {
         let dict = Dictionary::from_str(WORDLIST);
-        let issues = dict.check("Das Haus steht hier.");
+        let issues = dict.check("Das Haus Berlin steht hier.");
         assert!(issues.is_empty());
     }
 

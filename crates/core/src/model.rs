@@ -161,6 +161,32 @@ impl Work {
         self.characters.iter().find(|c| c.id == id)
     }
 
+    pub fn find_character_mut(&mut self, id: &str) -> Option<&mut Character> {
+        self.characters.iter_mut().find(|c| c.id == id)
+    }
+
+    pub fn find_part_mut(&mut self, id: &str) -> Option<&mut Part> {
+        self.parts.iter_mut().find(|p| p.id == id)
+    }
+
+    pub fn find_chapter_mut(&mut self, id: &str) -> Option<&mut Chapter> {
+        self.parts
+            .iter_mut()
+            .find_map(|p| p.chapters.iter_mut().find(|c| c.id == id))
+    }
+
+    /// Nummeriert alle Teile (order) und Kapitel (number) fortlaufend ab 1.
+    pub fn renumber(&mut self) {
+        let mut ch_num = 1u32;
+        for (p_idx, part) in self.parts.iter_mut().enumerate() {
+            part.order = (p_idx + 1) as u32;
+            for ch in &mut part.chapters {
+                ch.number = ch_num;
+                ch_num += 1;
+            }
+        }
+    }
+
     /// Resolve a SceneRef to the scene, if it still exists.
     pub fn resolve_ref(&self, r: &SceneRef) -> Option<(&Chapter, &Scene)> {
         self.iter_scenes()

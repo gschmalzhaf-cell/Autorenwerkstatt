@@ -231,12 +231,12 @@ pub fn check_pov(work: &Work) -> Vec<Finding> {
 /// Gleicher Name/Alias bei zwei verschiedenen Figuren ist ein Widerspruch.
 pub fn check_alias_collisions(work: &Work) -> Vec<Finding> {
     let mut out = Vec::new();
-    let mut seen: Vec<(String, String)> = Vec::new();
+    let mut seen: std::collections::HashMap<String, String> = std::collections::HashMap::new();
     for c in &work.characters {
         let mut names = vec![c.name.to_lowercase()];
         names.extend(c.aliases.iter().map(|a| a.to_lowercase()));
         for n in names {
-            if let Some((owner, _)) = seen.iter().find(|(_, existing)| existing == &n) {
+            if let Some(owner) = seen.get(&n) {
                 if *owner != c.name {
                     out.push(Finding {
                         severity: Severity::Error,
@@ -248,7 +248,7 @@ pub fn check_alias_collisions(work: &Work) -> Vec<Finding> {
                     });
                 }
             } else {
-                seen.push((c.name.clone(), n));
+                seen.insert(n, c.name.clone());
             }
         }
     }

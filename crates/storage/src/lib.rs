@@ -15,7 +15,10 @@ pub mod stats;
 
 pub use prompts::{default_prompts, load_prompts, render, save_prompts, PromptTemplate};
 pub use settings::{load_settings, save_settings, AppSettings, SETTINGS_FILE};
-pub use stats::{goal_progress, load_stats, record_word_count, save_stats, today_day, StatEntry, Stats};
+pub use stats::{
+    goal_progress, load_stats, record_word_count, record_word_count_with_goal, save_stats,
+    today_day, StatEntry, Stats,
+};
 
 use autorenwerkstatt_core::{Scene, Suggestion, Work, WorkKind};
 use serde::{Deserialize, Serialize};
@@ -88,13 +91,14 @@ pub fn open_project(root: &Path) -> Result<Project> {
         )));
     }
     let mut work = file.work;
-    // Szenentexte aus den Markdown-Dateien nachladen.
-    let scene_ids: Vec<String> = work.iter_scenes().map(|(_, s)| s.id.clone()).collect();
-    for id in scene_ids {
-        let md = root.join(SCENES_DIR).join(format!("{id}.md"));
-        if let Ok(text) = std::fs::read_to_string(&md) {
-            if let Some(scene) = work.find_scene_mut(&id) {
-                scene.text = text;
+    // Szenentexte aus den Markdown-Dateien nachladen (O(N) direkt über die Struktur).
+    for part in &mut work.parts {
+        for chapter in &mut part.chapters {
+            for scene in &mut chapter.scenes {
+                let md = root.join(SCENES_DIR).join(format!("{}.md", scene.id));
+                if let Ok(text) = std::fs::read_to_string(&md) {
+                    scene.text = text;
+                }
             }
         }
     }
@@ -102,6 +106,27 @@ pub fn open_project(root: &Path) -> Result<Project> {
         root: root.to_path_buf(),
         work,
     })
+}
+
+/// Speichert ausschließlich `work.json` (Metadaten, Struktur, Figuren, Glossar, Timeline),
+/// ohne alle unveränderten Szenen-Markdown-Dateien neu zu schreiben.
+pub fn save_work_meta(project: &Project) -> Result<()> {
+    let mut work = project.work.clone();
+    work.touch();
+    for part in &mut work.parts {
+        for chapter in &mut part.chapters {
+            for scene in &mut chapter.scenes {
+                scene.text.clear();
+            }
+        }
+    }
+    let file = WorkFile {
+        format_version: FORMAT_VERSION,
+        work,
+    };
+    let json = serde_json::to_string_pretty(&file)?;
+    std::fs::write(project.root.join(WORK_FILE), json)?;
+    Ok(())
 }
 
 pub fn save_project(project: &Project) -> Result<()> {
@@ -130,7 +155,14 @@ pub fn save_scene(project: &Project, scene: &Scene) -> Result<()> {
     let mut meta = scene.clone();
     meta.text.clear();
     std::fs::write(meta_path, serde_json::to_string_pretty(&meta)?)?;
-    write_scene_text(&project.root, scene)
+    write_scene_text(&project.root, scene)?;
+    save_work_meta(project)
+}
+
+/// Entfernt Szenendateien (`scenes/<id>.md` & `.json`) beim Löschen einer Szene.
+pub fn delete_scene_files(root: &Path, scene_id: &str) {
+    let _ = std::fs::remove_file(root.join(SCENES_DIR).join(format!("{scene_id}.md")));
+    let _ = std::fs::remove_file(root.join(SCENES_DIR).join(format!("{scene_id}.json")));
 }
 
 fn write_scene_text(root: &Path, scene: &Scene) -> Result<()> {
