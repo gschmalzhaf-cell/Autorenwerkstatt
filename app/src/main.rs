@@ -2,7 +2,7 @@
 //! Das Web-Frontend ruft sie per `invoke()` auf.
 
 use autorenwerkstatt_ai::{Prompt, Router, RoutingConfig, Task, MistralClient};
-use autorenwerkstatt_core::{Scene, Work, WorkKind};
+use autorenwerkstatt_core::{Scene, WorkKind};
 use autorenwerkstatt_storage as storage;
 use std::collections::HashMap;
 use std::path::PathBuf;

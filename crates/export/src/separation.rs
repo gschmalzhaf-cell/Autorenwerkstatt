@@ -2,8 +2,9 @@
 //! Silbentrennungen am Zeilenende auf typische Verstöße.
 
 use super::ExportError;
+use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SeparationIssue {
     pub line_no: usize,
     pub text: String,

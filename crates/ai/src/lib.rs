@@ -13,7 +13,7 @@ pub use download::{available_ram_gb, download_model, pick_quantization, ModelSpe
 pub use mistral::MistralClient;
 #[cfg(feature = "local-llama")]
 pub use local::LocalLlama;
-pub use routing::{Router, RoutingError};
+pub use routing::{Router, RoutingConfig, RoutingError};
 
 use async_trait::async_trait;
 use serde::de::DeserializeOwned;

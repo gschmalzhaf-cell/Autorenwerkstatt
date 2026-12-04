@@ -194,6 +194,7 @@ name = "autorenwerkstatt-export"
 version = "0.1.0"
 dependencies = [
  "autorenwerkstatt-core",
+ "serde",
  "thiserror 2.0.21",
  "zip",
 ]
