@@ -38,6 +38,9 @@ jobs:
       - name: install frontend dependencies
         run: npm install --prefix app/frontend
 
+      - name: build frontend
+        run: npm run build --prefix app/frontend
+
       - uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
