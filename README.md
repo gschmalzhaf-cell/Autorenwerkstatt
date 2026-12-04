@@ -1,4 +1,4 @@
-# Autorenwerkstatt
+# Gideon's Autorenwerkstatt
 
 Schreibprogramm für Romane und Theaterstücke in Rust: strukturierte Kapitel- und
 Szenenverwaltung, Figurenprofile, Glossar, Rechtschreib-/Grammatikprüfung,
