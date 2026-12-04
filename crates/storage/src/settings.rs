@@ -34,6 +34,14 @@ pub struct AppSettings {
     pub auto_check_updates: bool,
     /// Zuletzt geöffnetes Projektverzeichnis.
     pub last_project_path: String,
+    /// Auto-Save-Intervall in Sekunden (0 = deaktiviert).
+    pub autosave_interval_secs: u64,
+    /// Deutsche Anführungszeichen („…“) beim Tippen automatisch setzen.
+    pub smart_quotes: bool,
+    /// Schreibmaschinen-Modus (Cursor bleibt vertikal zentriert).
+    pub typewriter_mode: bool,
+    /// Inline-Markierungen für Satzeichen/Füllwörter/Rechtschreibung im Editor.
+    pub inline_highlights: bool,
 }
 
 impl Default for AppSettings {
@@ -61,6 +69,10 @@ impl Default for AppSettings {
             daily_word_goal: 500,
             auto_check_updates: true,
             last_project_path: String::new(),
+            autosave_interval_secs: 30,
+            smart_quotes: true,
+            typewriter_mode: false,
+            inline_highlights: true,
         }
     }
 }

@@ -3,6 +3,8 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod git_ops;
+mod resources;
 mod updater;
 
 use autorenwerkstatt_ai::{MistralClient, Prompt, Router, RoutingConfig, Task};
@@ -435,6 +437,7 @@ fn save_scene(state: State<AppState>, scene: Scene) -> Result<u64, String> {
     }
     *current = scene.clone();
     storage::save_scene(project, &scene).map_err(|e| e.to_string())?;
+    storage::clear_recovery(&project.root, &scene.id);
     let daily_goal = storage::load_settings(&state.config_dir)
         .ok()
         .map(|s| s.daily_word_goal);
@@ -818,33 +821,21 @@ fn export_to_file(
     state: State<AppState>,
     format: String,
     dest_path: String,
+    options: Option<autorenwerkstatt_export::ExportOptions>,
 ) -> Result<usize, String> {
     let guard = lock_state(&state.project)?;
     let project = guard.as_ref().ok_or("Kein Projekt geöffnet")?;
-    let bytes = match format.as_str() {
-        "epub" => autorenwerkstatt_export::export_bytes(
-            &project.work,
-            autorenwerkstatt_export::ExportFormat::Epub,
-        ),
-        "pdf" => autorenwerkstatt_export::export_bytes(
-            &project.work,
-            autorenwerkstatt_export::ExportFormat::Pdf,
-        ),
-        "markdown" => autorenwerkstatt_export::export_bytes(
-            &project.work,
-            autorenwerkstatt_export::ExportFormat::Markdown,
-        ),
-        "txt" => autorenwerkstatt_export::export_bytes(
-            &project.work,
-            autorenwerkstatt_export::ExportFormat::PlainText,
-        ),
-        "stage" => autorenwerkstatt_export::export_bytes(
-            &project.work,
-            autorenwerkstatt_export::ExportFormat::StageManuscript,
-        ),
+    let opts = options.unwrap_or_default();
+    let fmt = match format.as_str() {
+        "epub" => autorenwerkstatt_export::ExportFormat::Epub,
+        "pdf" => autorenwerkstatt_export::ExportFormat::Pdf,
+        "markdown" => autorenwerkstatt_export::ExportFormat::Markdown,
+        "txt" => autorenwerkstatt_export::ExportFormat::PlainText,
+        "stage" => autorenwerkstatt_export::ExportFormat::StageManuscript,
         other => return Err(format!("Unbekanntes Format: {other}")),
-    }
-    .map_err(|e| e.to_string())?;
+    };
+    let bytes = autorenwerkstatt_export::export_bytes_with_options(&project.work, fmt, &opts)
+        .map_err(|e| e.to_string())?;
     std::fs::write(&dest_path, &bytes).map_err(|e| e.to_string())?;
     Ok(bytes.len())
 }
@@ -1244,6 +1235,347 @@ fn open_url(url: String) -> Result<(), String> {
     updater::open_in_browser(&url)
 }
 
+// ---------- Drag & Drop Umsortierung ----------
+
+#[tauri::command]
+fn reorder_scene_to(
+    state: State<AppState>,
+    scene_id: String,
+    target_chapter_id: String,
+    target_index: Option<usize>,
+) -> Result<(), String> {
+    let mut guard = lock_state(&state.project)?;
+    let project = guard.as_mut().ok_or("Kein Projekt geöffnet")?;
+    let mut extracted: Option<Scene> = None;
+    for part in &mut project.work.parts {
+        for ch in &mut part.chapters {
+            if let Some(pos) = ch.scenes.iter().position(|s| s.id == scene_id) {
+                extracted = Some(ch.scenes.remove(pos));
+                break;
+            }
+        }
+        if extracted.is_some() {
+            break;
+        }
+    }
+    let scene = extracted.ok_or("Szene nicht gefunden")?;
+    let target_ch = project
+        .work
+        .find_chapter_mut(&target_chapter_id)
+        .ok_or("Zielkapitel nicht gefunden")?;
+    let idx = target_index
+        .unwrap_or(target_ch.scenes.len())
+        .min(target_ch.scenes.len());
+    target_ch.scenes.insert(idx, scene);
+    storage::save_work_meta(project).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn reorder_chapter_to(
+    state: State<AppState>,
+    chapter_id: String,
+    target_part_id: String,
+    target_index: Option<usize>,
+) -> Result<(), String> {
+    let mut guard = lock_state(&state.project)?;
+    let project = guard.as_mut().ok_or("Kein Projekt geöffnet")?;
+    let mut extracted: Option<Chapter> = None;
+    for part in &mut project.work.parts {
+        if let Some(pos) = part.chapters.iter().position(|c| c.id == chapter_id) {
+            extracted = Some(part.chapters.remove(pos));
+            break;
+        }
+    }
+    let chapter = extracted.ok_or("Kapitel nicht gefunden")?;
+    let target_part = project
+        .work
+        .find_part_mut(&target_part_id)
+        .ok_or("Zielteil nicht gefunden")?;
+    let idx = target_index
+        .unwrap_or(target_part.chapters.len())
+        .min(target_part.chapters.len());
+    target_part.chapters.insert(idx, chapter);
+    project.work.renumber();
+    storage::save_work_meta(project).map_err(|e| e.to_string())
+}
+
+// ---------- Crash-Recovery ----------
+
+#[tauri::command]
+fn write_recovery(state: State<AppState>, scene_id: String, text: String) -> Result<(), String> {
+    let guard = lock_state(&state.project)?;
+    let project = guard.as_ref().ok_or("Kein Projekt geöffnet")?;
+    storage::write_recovery(&project.root, &scene_id, &text).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn list_recoveries(state: State<AppState>) -> Result<Vec<storage::RecoveryEntry>, String> {
+    let guard = lock_state(&state.project)?;
+    let project = guard.as_ref().ok_or("Kein Projekt geöffnet")?;
+    storage::list_recoveries(&project.root).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn discard_recovery(state: State<AppState>, scene_id: String) -> Result<(), String> {
+    let guard = lock_state(&state.project)?;
+    let project = guard.as_ref().ok_or("Kein Projekt geöffnet")?;
+    storage::clear_recovery(&project.root, &scene_id);
+    Ok(())
+}
+
+#[tauri::command]
+fn restore_recovery(state: State<AppState>, scene_id: String) -> Result<Scene, String> {
+    let mut guard = lock_state(&state.project)?;
+    let project = guard.as_mut().ok_or("Kein Projekt geöffnet")?;
+    let recoveries = storage::list_recoveries(&project.root).map_err(|e| e.to_string())?;
+    let entry = recoveries
+        .into_iter()
+        .find(|r| r.scene_id == scene_id)
+        .ok_or("Wiederherstellungs-Entwurf nicht gefunden")?;
+    let updated = {
+        let current = project
+            .work
+            .find_scene_mut(&scene_id)
+            .ok_or("Szene nicht gefunden")?;
+        if !current.text.is_empty() {
+            let _ = storage::snapshot_scene(&project.root, current);
+        }
+        current.text = entry.text;
+        current.clone()
+    };
+    storage::save_scene(project, &updated).map_err(|e| e.to_string())?;
+    storage::clear_recovery(&project.root, &scene_id);
+    Ok(updated)
+}
+
+// ---------- Projektweite Suche & Ersetzen ----------
+
+#[tauri::command]
+fn search_project(
+    state: State<AppState>,
+    query: storage::SearchQuery,
+) -> Result<Vec<storage::SearchHit>, String> {
+    let guard = lock_state(&state.project)?;
+    let project = guard.as_ref().ok_or("Kein Projekt geöffnet")?;
+    storage::search_work(&project.work, &query)
+}
+
+#[tauri::command]
+fn replace_in_project(
+    state: State<AppState>,
+    query: storage::SearchQuery,
+    replacement: String,
+    scene_id_filter: Option<String>,
+) -> Result<serde_json::Value, String> {
+    let mut guard = lock_state(&state.project)?;
+    let project = guard.as_mut().ok_or("Kein Projekt geöffnet")?;
+    // Vorab-Snapshots aller betroffenen Szenen sichern.
+    let pre_hits = storage::search_work(&project.work, &query)?;
+    let mut snapshotted = std::collections::HashSet::new();
+    for hit in &pre_hits {
+        if hit.kind == "scene" {
+            if let Some(ref f) = scene_id_filter {
+                if &hit.id != f {
+                    continue;
+                }
+            }
+            if snapshotted.insert(hit.id.clone()) {
+                if let Some((_, sc)) = project.work.find_scene(&hit.id) {
+                    let _ = storage::snapshot_scene(&project.root, sc);
+                }
+            }
+        }
+    }
+    let (count, modified_ids) = storage::replace_in_work(
+        &mut project.work,
+        &query,
+        &replacement,
+        scene_id_filter.as_deref(),
+    )?;
+    for sid in &modified_ids {
+        if let Some((_, sc)) = project.work.find_scene(sid) {
+            let clone = sc.clone();
+            let _ = storage::save_scene(project, &clone);
+        }
+    }
+    Ok(serde_json::json!({
+        "replacements": count,
+        "modified_scenes": modified_ids,
+    }))
+}
+
+// ---------- Inline-Markierungen im Editor ----------
+
+#[derive(Debug, Serialize)]
+struct InlineDiagnostic {
+    kind: String, // "punctuation" | "filler" | "spelling"
+    utf16_start: usize,
+    utf16_end: usize,
+    message: String,
+    suggestions: Vec<String>,
+}
+
+fn byte_to_utf16(text: &str, byte_idx: usize) -> usize {
+    let clamped = byte_idx.min(text.len());
+    let mut i = clamped;
+    while i > 0 && !text.is_char_boundary(i) {
+        i -= 1;
+    }
+    text[..i].encode_utf16().count()
+}
+
+#[tauri::command]
+fn inline_diagnostics(
+    state: State<AppState>,
+    text: String,
+) -> Result<Vec<InlineDiagnostic>, String> {
+    let mut out = Vec::new();
+    for issue in autorenwerkstatt_analysis::punctuation::check(&text) {
+        out.push(InlineDiagnostic {
+            kind: "punctuation".into(),
+            utf16_start: byte_to_utf16(&text, issue.offset),
+            utf16_end: byte_to_utf16(&text, issue.offset + issue.len),
+            message: issue.message,
+            suggestions: issue.suggestions,
+        });
+    }
+    for issue in autorenwerkstatt_analysis::style::find_filler_spans(&text) {
+        out.push(InlineDiagnostic {
+            kind: "filler".into(),
+            utf16_start: byte_to_utf16(&text, issue.offset),
+            utf16_end: byte_to_utf16(&text, issue.offset + issue.len),
+            message: issue.message,
+            suggestions: issue.suggestions,
+        });
+    }
+    if let Ok(settings) = storage::load_settings(&state.config_dir) {
+        if !settings.dict_path.trim().is_empty() {
+            if let Ok(dict) =
+                autorenwerkstatt_analysis::Dictionary::from_file(&PathBuf::from(&settings.dict_path))
+            {
+                for issue in dict.check(&text).into_iter().take(150) {
+                    out.push(InlineDiagnostic {
+                        kind: "spelling".into(),
+                        utf16_start: byte_to_utf16(&text, issue.offset),
+                        utf16_end: byte_to_utf16(&text, issue.offset + issue.len),
+                        message: issue.message,
+                        suggestions: issue.suggestions,
+                    });
+                }
+            }
+        }
+    }
+    out.sort_by_key(|d| d.utf16_start);
+    Ok(out)
+}
+
+// ---------- Import-Assistent (.md, .txt, .docx) ----------
+
+#[tauri::command]
+fn import_manuscript_file(
+    state: State<AppState>,
+    file_path: String,
+) -> Result<serde_json::Value, String> {
+    let mut guard = lock_state(&state.project)?;
+    let project = guard.as_mut().ok_or("Kein Projekt geöffnet")?;
+    let part =
+        storage::import_manuscript(&PathBuf::from(&file_path)).map_err(|e| e.to_string())?;
+    let chapter_count = part.chapters.len();
+    let scene_count: usize = part.chapters.iter().map(|c| c.scenes.len()).sum();
+    let first_scene_id = part
+        .chapters
+        .first()
+        .and_then(|c| c.scenes.first())
+        .map(|s| s.id.clone());
+    project.work.parts.push(part);
+    project.work.renumber();
+    storage::save_project(project).map_err(|e| e.to_string())?;
+    Ok(serde_json::json!({
+        "chapters": chapter_count,
+        "scenes": scene_count,
+        "first_scene_id": first_scene_id,
+    }))
+}
+
+// ---------- Ein-Klick-Ressourcen-Download ----------
+
+#[tauri::command]
+async fn download_resource(
+    state: State<'_, AppState>,
+    kind: String,
+    on_progress: Channel<f32>,
+) -> Result<String, String> {
+    let resources_dir = state.config_dir.join("resources");
+    let path = resources::download_resource(&kind, &resources_dir, |p| {
+        let _ = on_progress.send(p);
+    })
+    .await?;
+    let path_str = path.to_string_lossy().into_owned();
+    if let Ok(mut settings) = storage::load_settings(&state.config_dir) {
+        match kind.as_str() {
+            "dictionary" => settings.dict_path = path_str.clone(),
+            "thesaurus" => settings.thesaurus_path = path_str.clone(),
+            "nlprule_rules" => settings.nlprule_rules_path = path_str.clone(),
+            "nlprule_tokenizer" => settings.nlprule_tokenizer_path = path_str.clone(),
+            _ => {}
+        }
+        let _ = storage::save_settings(&state.config_dir, &settings);
+    }
+    Ok(path_str)
+}
+
+// ---------- ZIP-Backup & Git-Integration ----------
+
+#[tauri::command]
+fn backup_project_zip(state: State<AppState>, dest_path: String) -> Result<usize, String> {
+    let guard = lock_state(&state.project)?;
+    let project = guard.as_ref().ok_or("Kein Projekt geöffnet")?;
+    storage::backup_project_zip(&project.root, &PathBuf::from(&dest_path))
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn git_status(state: State<AppState>) -> Result<git_ops::GitStatusInfo, String> {
+    let guard = lock_state(&state.project)?;
+    let project = guard.as_ref().ok_or("Kein Projekt geöffnet")?;
+    Ok(git_ops::status(&project.root))
+}
+
+#[tauri::command]
+fn git_init(state: State<AppState>) -> Result<String, String> {
+    let guard = lock_state(&state.project)?;
+    let project = guard.as_ref().ok_or("Kein Projekt geöffnet")?;
+    git_ops::init(&project.root)
+}
+
+#[tauri::command]
+fn git_commit(state: State<AppState>, message: String) -> Result<String, String> {
+    let guard = lock_state(&state.project)?;
+    let project = guard.as_ref().ok_or("Kein Projekt geöffnet")?;
+    git_ops::commit(&project.root, &message)
+}
+
+#[tauri::command]
+fn git_log(state: State<AppState>) -> Result<Vec<git_ops::GitCommitEntry>, String> {
+    let guard = lock_state(&state.project)?;
+    let project = guard.as_ref().ok_or("Kein Projekt geöffnet")?;
+    git_ops::log(&project.root, 15)
+}
+
+#[tauri::command]
+fn git_push(state: State<AppState>) -> Result<String, String> {
+    let guard = lock_state(&state.project)?;
+    let project = guard.as_ref().ok_or("Kein Projekt geöffnet")?;
+    git_ops::push(&project.root)
+}
+
+#[tauri::command]
+fn git_pull(state: State<AppState>) -> Result<String, String> {
+    let guard = lock_state(&state.project)?;
+    let project = guard.as_ref().ok_or("Kein Projekt geöffnet")?;
+    git_ops::pull(&project.root)
+}
+
 fn default_models_dir() -> PathBuf {
     let base = std::env::var_os("APPDATA")
         .map(PathBuf::from)
@@ -1279,7 +1611,7 @@ fn main() {
             open_project,
             update_work_meta,
             get_structure,
-            // Struktur-CRUD
+            // Struktur-CRUD & Drag-and-Drop
             add_part,
             rename_part,
             delete_part,
@@ -1291,8 +1623,32 @@ fn main() {
             add_scene,
             delete_scene,
             move_scene,
+            reorder_scene_to,
+            reorder_chapter_to,
             get_scene,
             save_scene,
+            // Crash-Recovery
+            write_recovery,
+            list_recoveries,
+            discard_recovery,
+            restore_recovery,
+            // Projektweite Suche & Ersetzen
+            search_project,
+            replace_in_project,
+            // Inline-Diagnose
+            inline_diagnostics,
+            // Import-Assistent
+            import_manuscript_file,
+            // Ressourcen-Download
+            download_resource,
+            // ZIP-Backup & Git
+            backup_project_zip,
+            git_status,
+            git_init,
+            git_commit,
+            git_log,
+            git_push,
+            git_pull,
             // Figuren, Glossar, Timeline
             upsert_character,
             delete_character,

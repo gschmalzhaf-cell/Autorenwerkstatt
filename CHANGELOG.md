@@ -4,6 +4,22 @@ Alle nennenswerten Änderungen an diesem Projekt werden hier dokumentiert.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionierung [Semantic Versioning](https://semver.org/lang/de/).
 
+## [0.3.0] – 2026-12-04
+
+Alle 10 Roadmap-ToDos & Vorschläge umgesetzt: Auto-Save & Crash-Recovery, projektweite Suche & Ersetzen, Inline-Markierungen, Drag & Drop, Manuskript-Import, Ein-Klick-Ressourcen-Download, Formatierungs-Toolbar & Split-View, Buchsatz-Export, Multi-Plattform-Builds sowie ZIP-Backup & Git-Integration.
+
+### Hinzugefügt
+- **Auto-Save & Crash-Recovery**: Konfigurierbares Auto-Save-Intervall (Standard: 30 s) in den Einstellungen, automatische Entwurfssicherung unter `recovery/` und automatischer Wiederherstellungs-Dialog beim Öffnen des Projekts.
+- **Projektweite Suche & Ersetzen (`Strg+Umschalt+F`)**: Volltextsuche (Literal & Regex, Groß-/Kleinschreibung) über alle Szenen, Figuren und Glossareinträge mit Klick-Sprung zur Fundstelle sowie Ersetzen in aktueller Szene oder im gesamten Projekt (mit automatischem Snapshot vor jeder Änderung).
+- **Inline-Markierungen im Editor**: Synchronisierte Text-Markierungen für Satzeichen, Füllwörter und Rechtschreibung inkl. klickbarer Korrektur-Leiste direkt über dem Editor.
+- **Drag & Drop**: Szenen und Kapitel im Strukturbaum sowie Szenenkarten im Corkboard per Drag & Drop umsortieren und zwischen Kapiteln/Teilen verschieben.
+- **Manuskript-Import-Assistent**: Bestehende `.docx`-, `.md`- und `.txt`-Dateien über die GUI importieren und automatisch in Kapitel und Szenen aufteilen.
+- **Ein-Klick-Ressourcen-Download**: Deutsches Wörterbuch, OpenThesaurus (inkl. ZIP-Entpackung und Unterstützung des nativen `;`-Synset-Formats) sowie nlprule Rules & Tokenizer (inkl. Gzip-Entpackung) direkt aus den Einstellungen herunterladen und automatisch aktivieren.
+- **Formatierungs-Toolbar, Smart Quotes, Schreibmaschinen-Modus & Split-View**: Schnellformatierung (`**Fett**`, `*Kursiv*`, Überschrift, `„…“`, `* * *`), automatische deutsche Anführungszeichen beim Tippen, zentrierter Schreibmaschinen-Modus und Split-View zum Parallel-Lesen einer zweiten Szene.
+- **Erweiterter Buchsatz-Export**: PDF mit Seitenformaten (A4, A5, Taschenbuch 125×190 mm), Schriftarten (Helvetica, Times-Roman, Courier), Schriftgröße, Kopf-/Fußzeile mit Seitenzahlen und Inhaltsverzeichnis; EPUB 3 mit Autor-Metadaten und optionalem Cover-Bild (`.png`/`.jpg`/`.webp`).
+- **Plattform-Builds & Signierung**: GitHub-Actions-Release-Matrix erweitert auf Windows (MSI + NSIS), macOS (`.dmg`) und Linux (`.AppImage`/`.deb`) inkl. optionaler `TAURI_SIGNING_PRIVATE_KEY`-Unterstützung.
+- **Projekt-Backup & Git-Integration**: Ein-Klick-ZIP-Backup des gesamten Projekts sowie Git-Status, Init, Commit, Log, Pull & Push direkt in der GUI.
+
 ## [0.2.0] – 2026-12-04
 
 Vollständige GUI-Abdeckung, Code-Optimierungen, Fehlerbehebungen und integrierter Updater.
@@ -54,5 +70,6 @@ Erster öffentlicher Release (Windows, MSI + NSIS-Installer).
 - PDF-Export ist ein minimaler Writer (Helvetica, kein komplexes Satz-Layout).
 - CI baut zunächst nur Windows (MSI + NSIS); macOS/Linux folgen.
 
+[0.3.0]: https://github.com/gschmalzhaf-cell/Autorenwerkstatt/releases/tag/app-v0.3.0
 [0.2.0]: https://github.com/gschmalzhaf-cell/Autorenwerkstatt/releases/tag/app-v0.2.0
 [0.1.0]: https://github.com/gschmalzhaf-cell/Autorenwerkstatt/releases/tag/app-v0.1.0

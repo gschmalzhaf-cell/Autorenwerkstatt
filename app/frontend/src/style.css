@@ -787,3 +787,165 @@ input:focus, select:focus, textarea:focus {
 .toast.ok { border-left-color: var(--ok); }
 .toast.error { border-left-color: var(--danger); }
 .toast.warn { border-left-color: var(--warn); }
+
+/* Formatierungs-Toolbar, Inline-Markierungen & Split-View */
+.format-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.35rem 0.85rem;
+  background: var(--bg-elev);
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.format-toolbar .btn.active-toggle {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.toolbar-sep {
+  width: 1px;
+  height: 18px;
+  background: var(--border);
+  margin: 0 0.25rem;
+}
+
+.inline-diag-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  padding: 0.35rem 0.85rem;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  max-height: 76px;
+  overflow-y: auto;
+}
+.diag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.16rem 0.48rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  background: var(--card);
+  border: 1px solid var(--border);
+  cursor: pointer;
+}
+.diag-chip.punctuation { border-color: var(--warn); }
+.diag-chip.spelling { border-color: var(--danger); }
+.diag-chip.filler { border-color: var(--accent); }
+.diag-chip .fix-link {
+  color: var(--ok);
+  font-weight: 700;
+  margin-left: 0.2rem;
+}
+
+.editor-split-container {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  position: relative;
+}
+.editor-stage {
+  flex: 1;
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.editor-backdrop {
+  position: absolute;
+  inset: 0;
+  padding: 1.5rem clamp(1.5rem, 6vw, 4.5rem);
+  font-size: 1.08rem;
+  line-height: 1.78;
+  font-family: Georgia, "Palatino Linotype", serif;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  overflow-y: auto;
+  color: transparent;
+  pointer-events: none;
+  z-index: 1;
+}
+.editor-backdrop mark {
+  color: transparent;
+  border-radius: 3px;
+}
+.editor-backdrop mark.hl-punctuation {
+  background: color-mix(in srgb, var(--warn) 32%, transparent);
+  border-bottom: 2px wavy var(--warn);
+}
+.editor-backdrop mark.hl-spelling {
+  background: color-mix(in srgb, var(--danger) 30%, transparent);
+  border-bottom: 2px wavy var(--danger);
+}
+.editor-backdrop mark.hl-filler {
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
+  border-bottom: 2px dotted var(--accent);
+}
+#editor {
+  position: relative;
+  z-index: 2;
+  background: transparent;
+}
+.editor-stage.no-backdrop #editor-backdrop { display: none; }
+.editor-stage.no-backdrop #editor { background: var(--bg); }
+
+.split-pane {
+  width: 42%;
+  border-left: 1px solid var(--border);
+  background: var(--bg-elev);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.split-header {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.65rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+}
+.split-header select { flex: 1; }
+.split-content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 1.15rem 1.25rem;
+  font-family: Georgia, "Palatino Linotype", serif;
+  font-size: 0.98rem;
+  line-height: 1.72;
+  white-space: pre-wrap;
+  color: var(--fg);
+}
+
+/* Drag & Drop Visual Feedback */
+.tree-row.drag-over,
+.scene-card.drag-over {
+  outline: 2px dashed var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+[draggable="true"] { cursor: grab; }
+[draggable="true"]:active { cursor: grabbing; }
+
+/* Typesetting Grid */
+.typeset-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.55rem 0.75rem;
+  margin-top: 0.5rem;
+}
+.typeset-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.typeset-grid label.row {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--fg);
+}

@@ -78,10 +78,10 @@ pub fn analyze(text: &str) -> StyleReport {
     }
 
     let mut filler_hits: Vec<(String, usize)> = filler.into_iter().collect();
-    filler_hits.sort_by(|a, b| b.1.cmp(&a.1));
+    filler_hits.sort_by_key(|a| std::cmp::Reverse(a.1));
     let mut repeated: Vec<(String, usize)> =
         starts.into_iter().filter(|(_, n)| *n >= 3).collect();
-    repeated.sort_by(|a, b| b.1.cmp(&a.1));
+    repeated.sort_by_key(|a| std::cmp::Reverse(a.1));
 
     StyleReport {
         word_count,
@@ -96,6 +96,42 @@ pub fn analyze(text: &str) -> StyleReport {
         },
         repeated_sentence_starts: repeated,
     }
+}
+
+/// Liefert Byte-Offsets aller Füllwörter im Text für Inline-Markierungen im Editor.
+pub fn find_filler_spans(text: &str) -> Vec<super::Issue> {
+    let mut out = Vec::new();
+    let bytes = text.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        let c = text[i..].chars().next().unwrap();
+        if c.is_alphabetic() {
+            let start = i;
+            let mut j = i + c.len_utf8();
+            while j < bytes.len() {
+                let cj = text[j..].chars().next().unwrap();
+                if cj.is_alphabetic() {
+                    j += cj.len_utf8();
+                } else {
+                    break;
+                }
+            }
+            let word = &text[start..j];
+            let lower = word.to_lowercase();
+            if GERMAN_FILLERS.contains(&lower.as_str()) {
+                out.push(super::Issue {
+                    offset: start,
+                    len: j - start,
+                    message: format!("Füllwort: „{word}“"),
+                    suggestions: vec![String::new()],
+                });
+            }
+            i = j;
+        } else {
+            i += c.len_utf8();
+        }
+    }
+    out
 }
 
 fn split_sentences(text: &str) -> Vec<&str> {

@@ -30,6 +30,10 @@ impl Dictionary {
         self.words.len()
     }
 
+    pub fn is_empty(&self) -> bool {
+        self.words.is_empty()
+    }
+
     pub fn contains(&self, word: &str) -> bool {
         self.words.contains(&word.to_lowercase())
     }

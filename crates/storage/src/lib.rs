@@ -9,11 +9,17 @@
 //!   snapshots/<scene_id>/<ts>.md  # Versions-Snapshots je Szene
 //! ```
 
+pub mod backup;
 pub mod prompts;
+pub mod recovery;
+pub mod search;
 pub mod settings;
 pub mod stats;
 
+pub use backup::{backup_project_zip, import_manuscript};
 pub use prompts::{default_prompts, load_prompts, render, save_prompts, PromptTemplate};
+pub use recovery::{clear_all_recoveries, clear_recovery, list_recoveries, write_recovery, RecoveryEntry};
+pub use search::{replace_in_work, search_work, SearchHit, SearchQuery};
 pub use settings::{load_settings, save_settings, AppSettings, SETTINGS_FILE};
 pub use stats::{
     goal_progress, load_stats, record_word_count, record_word_count_with_goal, save_stats,

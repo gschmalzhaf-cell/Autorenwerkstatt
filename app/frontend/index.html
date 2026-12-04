@@ -11,12 +11,14 @@
         <div class="brand">
           <span class="brand-logo">✒</span>
           <span class="brand-name">Autorenwerkstatt</span>
-          <span id="version-badge" class="badge subtle">v0.2.0</span>
+          <span id="version-badge" class="badge subtle">v0.3.0</span>
         </div>
 
         <div class="project-actions">
           <button id="btn-new-project" class="btn primary" title="Neues Projekt anlegen">+ Neu</button>
           <button id="btn-open-project" class="btn" title="Vorhandenes Projekt öffnen">📂 Öffnen</button>
+          <button id="btn-import-manuscript" class="btn hidden" title="Manuskript (.docx, .md, .txt) importieren">📥 Import</button>
+          <button id="btn-open-search" class="btn hidden" title="Projektweite Suche & Ersetzen (Strg+Umschalt+F)">🔍 Suche</button>
           <button id="btn-work-meta" class="btn hidden" title="Werk-Titel und Typ bearbeiten">✎ Werk</button>
           <span id="work-badge" class="work-badge hidden"></span>
         </div>
@@ -103,7 +105,35 @@
                 </div>
               </div>
 
-              <textarea id="editor" spellcheck="true" placeholder="Hier schreiben … (Strg+S zum Speichern)"></textarea>
+              <div id="format-toolbar" class="format-toolbar">
+                <button type="button" class="btn tiny" data-fmt="bold" title="Fett (**…**)"><strong>B</strong></button>
+                <button type="button" class="btn tiny" data-fmt="italic" title="Kursiv (*…*)"><em>I</em></button>
+                <button type="button" class="btn tiny" data-fmt="heading" title="Überschrift (### )">H</button>
+                <button type="button" class="btn tiny" data-fmt="quotes" title="Deutsche Anführungszeichen („…“)">„…“</button>
+                <button type="button" class="btn tiny" data-fmt="sep" title="Szenentrenner (* * *)">***</button>
+                <span class="toolbar-sep"></span>
+                <button type="button" id="toggle-smart-quotes" class="btn tiny" title="Automatische deutsche Anführungszeichen">„“ Smart</button>
+                <button type="button" id="toggle-typewriter" class="btn tiny" title="Schreibmaschinen-Modus (Cursor zentriert)">⌨ Zentriert</button>
+                <button type="button" id="toggle-highlights" class="btn tiny" title="Inline-Markierungen (Satzeichen/Füllwörter/Rechtschreibung)">✨ Markierungen</button>
+                <button type="button" id="toggle-split" class="btn tiny" title="Split-View (zweite Szene parallel lesen)">◫ Split</button>
+                <span id="autosave-status" class="stat-pill" style="margin-left:auto">Auto-Save: aktiv</span>
+              </div>
+
+              <div id="inline-diag-bar" class="inline-diag-bar hidden"></div>
+
+              <div id="editor-split-container" class="editor-split-container">
+                <div class="editor-stage">
+                  <div id="editor-backdrop" class="editor-backdrop" aria-hidden="true"></div>
+                  <textarea id="editor" spellcheck="true" placeholder="Hier schreiben … (Strg+S zum Speichern)"></textarea>
+                </div>
+                <div id="split-pane" class="split-pane hidden">
+                  <div class="split-header">
+                    <select id="split-scene-select" title="Referenz-Szene wählen"></select>
+                    <button type="button" id="close-split" class="btn tiny">✕</button>
+                  </div>
+                  <div id="split-content" class="split-content"></div>
+                </div>
+              </div>
             </div>
           </section>
 
@@ -218,7 +248,7 @@
               </div>
 
               <div class="card">
-                <h2>Export &amp; Veröffentlichung</h2>
+                <h2>Export &amp; Buchsatz</h2>
                 <div class="export-controls">
                   <select id="export-format">
                     <option value="epub">EPUB 3 (E-Book .epub)</option>
@@ -230,10 +260,59 @@
                   <button id="btn-export-file" class="btn primary">💾 Als Datei exportieren</button>
                   <button id="btn-export-preview" class="btn">👁 Text-Vorschau</button>
                 </div>
+                <div class="typeset-grid">
+                  <label>Seitenformat (PDF)
+                    <select id="exp-page-format">
+                      <option value="a4">A4 (210×297 mm)</option>
+                      <option value="a5">A5 (148×210 mm)</option>
+                      <option value="paperback">Taschenbuch (125×190 mm)</option>
+                    </select>
+                  </label>
+                  <label>Schriftart (PDF)
+                    <select id="exp-font">
+                      <option value="helvetica">Helvetica (Sans)</option>
+                      <option value="times_roman">Times-Roman (Serif)</option>
+                      <option value="courier">Courier (Manuskript)</option>
+                    </select>
+                  </label>
+                  <label>Schriftgröße (pt) <input id="exp-font-size" type="number" min="8" max="18" step="0.5" value="11" /></label>
+                  <label>Autor (Metadaten) <input id="exp-author" placeholder="Name des Autors" /></label>
+                  <label class="full-span">Buchcover-Bild (EPUB, .jpg/.png)
+                    <div class="input-with-btn">
+                      <input id="exp-cover" placeholder="Optionaler Pfad zum Cover-Bild" />
+                      <button type="button" id="exp-pick-cover" class="btn small">📂</button>
+                    </div>
+                  </label>
+                  <label class="row"><input id="exp-toc" type="checkbox" checked /> Inhaltsverzeichnis</label>
+                  <label class="row"><input id="exp-header-footer" type="checkbox" checked /> Kopf-/Fußzeile + Seitenzahlen</label>
+                </div>
                 <pre id="export-preview" class="code-preview hidden"></pre>
               </div>
 
-              <div class="card full-span">
+              <div class="card">
+                <div class="card-head">
+                  <h2>Projekt-Backup &amp; Git</h2>
+                  <button id="btn-backup-zip" class="btn primary small">📦 ZIP-Backup erstellen</button>
+                </div>
+                <div id="git-status-box" class="ai-status">Git-Status wird geladen …</div>
+                <div id="git-init-wrap" class="btn-row hidden" style="margin-top:0.5rem">
+                  <button id="btn-git-init" class="btn small">Git-Repository initialisieren</button>
+                </div>
+                <div id="git-controls" class="hidden" style="margin-top:0.6rem; display:flex; flex-direction:column; gap:0.5rem">
+                  <div class="btn-row">
+                    <input id="git-commit-msg" style="flex:1" placeholder="Commit-Nachricht, z. B. Kapitel 3 überarbeitet" />
+                    <button id="btn-git-commit" class="btn primary small">Commit</button>
+                  </div>
+                  <div class="btn-row">
+                    <button id="btn-git-pull" class="btn small">⬇ Pull</button>
+                    <button id="btn-git-push" class="btn small">⬆ Push</button>
+                    <button id="btn-git-refresh" class="btn small">↻ Status</button>
+                  </div>
+                  <div id="git-log-list" class="panel-body"></div>
+                </div>
+              </div>
+
+              <div class="card">
                 <div class="card-head">
                   <h2>Serien-Kontext-Export (für Folgebände)</h2>
                   <div class="btn-row">
@@ -472,36 +551,46 @@
         </fieldset>
 
         <fieldset class="settings-group">
-          <legend>Handwerk-Ressourcen (lokale Dateien)</legend>
+          <legend>Handwerk-Ressourcen (lokale Dateien &amp; Ein-Klick-Download)</legend>
           <label>Wörterbuch (Rechtschreibung .txt)
             <div class="input-with-btn">
               <input id="set-dict" placeholder="/pfad/woerter.txt" />
               <button type="button" class="btn small pick-file-btn" data-target="set-dict" data-ext="txt">📂</button>
+              <button type="button" class="btn small dl-res-btn" data-res="dictionary" data-target="set-dict" title="Deutsches Wörterbuch herunterladen">⬇ Laden</button>
             </div>
           </label>
-          <label>Thesaurus (OpenThesaurus .dat)
+          <label>Thesaurus (OpenThesaurus .txt/.dat)
             <div class="input-with-btn">
-              <input id="set-thes" placeholder="/pfad/thesaurus.dat" />
-              <button type="button" class="btn small pick-file-btn" data-target="set-thes" data-ext="dat">📂</button>
+              <input id="set-thes" placeholder="/pfad/openthesaurus.txt" />
+              <button type="button" class="btn small pick-file-btn" data-target="set-thes" data-ext="txt">📂</button>
+              <button type="button" class="btn small dl-res-btn" data-res="thesaurus" data-target="set-thes" title="OpenThesaurus herunterladen & entpacken">⬇ Laden</button>
             </div>
           </label>
           <label>nlprule Rules (.bin)
             <div class="input-with-btn">
               <input id="set-rules" placeholder="/pfad/de_rules.bin" />
               <button type="button" class="btn small pick-file-btn" data-target="set-rules" data-ext="bin">📂</button>
+              <button type="button" class="btn small dl-res-btn" data-res="nlprule_rules" data-target="set-rules" title="nlprule Rules herunterladen">⬇ Laden</button>
             </div>
           </label>
           <label>nlprule Tokenizer (.bin)
             <div class="input-with-btn">
               <input id="set-tok" placeholder="/pfad/de_tokenizer.bin" />
               <button type="button" class="btn small pick-file-btn" data-target="set-tok" data-ext="bin">📂</button>
+              <button type="button" class="btn small dl-res-btn" data-res="nlprule_tokenizer" data-target="set-tok" title="nlprule Tokenizer herunterladen">⬇ Laden</button>
             </div>
           </label>
         </fieldset>
 
         <fieldset class="settings-group">
-          <legend>Darstellung, Ziel &amp; Updates</legend>
-          <label>Tägliches Wortziel <input id="set-goal" type="number" min="0" value="500" /></label>
+          <legend>Editor, Auto-Save, Ziel &amp; Updates</legend>
+          <div class="routing-grid">
+            <label>Tägliches Wortziel <input id="set-goal" type="number" min="0" value="500" /></label>
+            <label>Auto-Save-Intervall (Sek., 0 = aus) <input id="set-autosave" type="number" min="0" value="30" /></label>
+          </div>
+          <label class="row"><input id="set-smart-quotes" type="checkbox" checked /> Deutsche Anführungszeichen („…“) automatisch</label>
+          <label class="row"><input id="set-typewriter" type="checkbox" /> Schreibmaschinen-Modus (Cursor zentriert)</label>
+          <label class="row"><input id="set-inline-highlights" type="checkbox" checked /> Inline-Markierungen im Editor aktiv</label>
           <label class="row"><input id="set-dark" type="checkbox" checked /> Dark Mode</label>
           <label class="row"><input id="set-auto-update" type="checkbox" checked /> Beim Start automatisch nach Updates suchen</label>
         </fieldset>
@@ -511,6 +600,41 @@
         <div class="modal-actions">
           <button id="apply-settings" class="btn primary">Ein-Klick übernehmen</button>
           <button class="btn modal-close" data-close="settings-modal">Schließen</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal: Projektweite Suche & Ersetzen -->
+    <div id="search-modal" class="modal hidden">
+      <div class="modal-box wide">
+        <h2>Projektweite Suche &amp; Ersetzen</h2>
+        <div class="routing-grid">
+          <label>Suchen <input id="srch-query" placeholder="Begriff oder Regex …" /></label>
+          <label>Ersetzen durch <input id="srch-replace" placeholder="Neuer Text …" /></label>
+        </div>
+        <div class="btn-row wrap" style="margin:0.5rem 0">
+          <label class="row" style="margin:0"><input id="srch-case" type="checkbox" /> Groß-/Kleinschreibung</label>
+          <label class="row" style="margin:0"><input id="srch-regex" type="checkbox" /> Regex</label>
+          <button id="btn-srch-run" class="btn primary small">🔍 Suchen</button>
+          <button id="btn-srch-replace-scene" class="btn small">In aktueller Szene ersetzen</button>
+          <button id="btn-srch-replace-all" class="btn danger small">Im gesamten Projekt ersetzen</button>
+        </div>
+        <p id="srch-status" class="hint"></p>
+        <div id="srch-results" class="panel-body" style="max-height:46vh; overflow-y:auto"></div>
+        <div class="modal-actions">
+          <button class="btn modal-close" data-close="search-modal">Schließen</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal: Crash-Recovery -->
+    <div id="recovery-modal" class="modal hidden">
+      <div class="modal-box wide">
+        <h2>Ungesicherte Änderungen gefunden (Crash-Recovery)</h2>
+        <p class="hint">Es wurden automatisch gesicherte Entwürfe aus einer früheren Sitzung gefunden. Du kannst sie wiederherstellen oder verwerfen.</p>
+        <div id="recovery-list" class="panel-body"></div>
+        <div class="modal-actions">
+          <button class="btn modal-close" data-close="recovery-modal">Später</button>
         </div>
       </div>
     </div>

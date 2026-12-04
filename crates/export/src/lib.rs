@@ -8,6 +8,7 @@ pub mod separation;
 pub use separation::{check_separations, SeparationIssue};
 
 use autorenwerkstatt_core::{Work, WorkKind};
+use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 #[derive(Debug, Error)]
@@ -19,6 +20,72 @@ pub enum ExportError {
 }
 
 pub type Result<T> = std::result::Result<T, ExportError>;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PageFormat {
+    A4,
+    A5,
+    Paperback,
+}
+
+impl Default for PageFormat {
+    fn default() -> Self {
+        PageFormat::A4
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PdfFont {
+    Helvetica,
+    TimesRoman,
+    Courier,
+}
+
+impl Default for PdfFont {
+    fn default() -> Self {
+        PdfFont::Helvetica
+    }
+}
+
+impl PdfFont {
+    pub fn pdf_name(&self) -> &'static str {
+        match self {
+            PdfFont::Helvetica => "Helvetica",
+            PdfFont::TimesRoman => "Times-Roman",
+            PdfFont::Courier => "Courier",
+        }
+    }
+}
+
+/// Buchsatz-Optionen für PDF- und EPUB-Export.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ExportOptions {
+    pub page_format: PageFormat,
+    pub font_family: PdfFont,
+    pub font_size: f32,
+    pub include_toc: bool,
+    pub include_header_footer: bool,
+    pub author: String,
+    /// Optionaler Pfad zu einem Cover-Bild (.jpg/.png) für EPUB.
+    pub cover_image_path: String,
+}
+
+impl Default for ExportOptions {
+    fn default() -> Self {
+        ExportOptions {
+            page_format: PageFormat::A4,
+            font_family: PdfFont::Helvetica,
+            font_size: 11.0,
+            include_toc: true,
+            include_header_footer: true,
+            author: String::new(),
+            cover_image_path: String::new(),
+        }
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ExportFormat {
@@ -51,11 +118,20 @@ pub fn export(work: &Work, format: ExportFormat) -> Result<String> {
     }
 }
 
-/// Binäre Formate (EPUB/PDF) als Byte-Vektor.
+/// Binäre Formate (EPUB/PDF) als Byte-Vektor mit Standard-Optionen.
 pub fn export_bytes(work: &Work, format: ExportFormat) -> Result<Vec<u8>> {
+    export_bytes_with_options(work, format, &ExportOptions::default())
+}
+
+/// Binäre und Textformate als Byte-Vektor mit Buchsatz-Optionen.
+pub fn export_bytes_with_options(
+    work: &Work,
+    format: ExportFormat,
+    opts: &ExportOptions,
+) -> Result<Vec<u8>> {
     match format {
-        ExportFormat::Epub => epub::to_epub(work),
-        ExportFormat::Pdf => Ok(pdf::to_pdf(work)),
+        ExportFormat::Epub => epub::to_epub_with_options(work, opts),
+        ExportFormat::Pdf => Ok(pdf::to_pdf_with_options(work, opts)),
         _ => Ok(export(work, format)?.into_bytes()),
     }
 }

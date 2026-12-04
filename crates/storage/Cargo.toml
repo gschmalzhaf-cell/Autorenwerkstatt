@@ -7,9 +7,11 @@ repository.workspace = true
 
 [dependencies]
 autorenwerkstatt-core.workspace = true
+regex = "1"
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
+zip = { version = "2", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
 uuid.workspace = true

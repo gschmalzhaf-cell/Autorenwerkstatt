@@ -1,5 +1,22 @@
 import { invoke, Channel } from "@tauri-apps/api/core";
 import "./style.css";
+import {
+  FeatureContext,
+  attachCardDragAndDrop,
+  attachTreeDragAndDrop,
+  checkAndShowRecoveries,
+  configureAutoSave,
+  getExportOptions,
+  initBackupAndGit,
+  initEditorEnhancements,
+  initImportAndResources,
+  initSearchAndReplace,
+  refreshGitStatus,
+  refreshSplitSceneOptions,
+  scheduleInlineDiagnostics,
+  scheduleRecoveryDraft,
+  setEditorModes,
+} from "./features";
 
 // ---------- Typen ----------
 
@@ -20,6 +37,10 @@ interface AppSettings {
   daily_word_goal: number;
   auto_check_updates: boolean;
   last_project_path: string;
+  autosave_interval_secs: number;
+  smart_quotes: boolean;
+  typewriter_mode: boolean;
+  inline_highlights: boolean;
 }
 
 interface SceneRef {
@@ -222,7 +243,10 @@ function switchView(viewName: string) {
     renderGlossaryView();
     renderTimelineView();
   }
-  if (viewName === "publish") refreshStats();
+  if (viewName === "publish") {
+    refreshStats();
+    refreshGitStatus();
+  }
 }
 
 function switchPanel(panelName: string) {
@@ -259,6 +283,7 @@ async function openProjectByPath(path: string) {
       $("editor-empty").classList.remove("hidden");
     }
     toast(`Projekt „${title}“ geöffnet`, "ok");
+    await checkAndShowRecoveries(featureCtx);
   } catch (e) {
     toast(`Projekt konnte nicht geöffnet werden: ${e}`, "error");
   }
@@ -310,8 +335,11 @@ async function refreshStructure() {
   const badge = $("work-badge");
   badge.textContent = `${currentWork.title} · ${totalWords.toLocaleString("de-DE")} W.`;
   badge.classList.remove("hidden");
+  $("btn-import-manuscript").classList.remove("hidden");
+  $("btn-open-search").classList.remove("hidden");
   $("btn-work-meta").classList.remove("hidden");
   $("btn-add-part").classList.remove("hidden");
+  refreshSplitSceneOptions(featureCtx);
 
   const container = $("structure");
   container.innerHTML = "";
@@ -336,6 +364,7 @@ async function refreshStructure() {
         <button class="tree-btn del" data-act="del-part" title="Löschen">✕</button>
       </span>
     `;
+    attachTreeDragAndDrop(partRow, "part", part.id, "", 0, refreshStructure);
     partRow.querySelectorAll<HTMLButtonElement>(".tree-btn").forEach((btn) => {
       btn.onclick = async (ev) => {
         ev.stopPropagation();
@@ -366,7 +395,8 @@ async function refreshStructure() {
     });
     partDiv.appendChild(partRow);
 
-    for (const ch of part.chapters) {
+    for (let chIdx = 0; chIdx < part.chapters.length; chIdx++) {
+      const ch = part.chapters[chIdx];
       const chWords = ch.scenes.reduce((acc, s) => acc + countWords(s.text || ""), 0);
       const targetStr = ch.word_target ? ` / ${ch.word_target}` : "";
       const chRow = document.createElement("div");
@@ -383,6 +413,7 @@ async function refreshStructure() {
           <button class="tree-btn del" data-act="del-ch" title="Löschen">✕</button>
         </span>
       `;
+      attachTreeDragAndDrop(chRow, "chapter", ch.id, part.id, chIdx, refreshStructure);
       chRow.querySelectorAll<HTMLButtonElement>(".tree-btn").forEach((btn) => {
         btn.onclick = async (ev) => {
           ev.stopPropagation();
@@ -413,7 +444,8 @@ async function refreshStructure() {
       });
       partDiv.appendChild(chRow);
 
-      for (const sc of ch.scenes) {
+      for (let scIdx = 0; scIdx < ch.scenes.length; scIdx++) {
+        const sc = ch.scenes[scIdx];
         const scRow = document.createElement("div");
         scRow.className = `tree-row tree-sc-row${currentScene?.id === sc.id ? " active" : ""}`;
         scRow.innerHTML = `
@@ -425,6 +457,7 @@ async function refreshStructure() {
             <button class="tree-btn del" data-act="del-sc" title="Löschen">✕</button>
           </span>
         `;
+        attachTreeDragAndDrop(scRow, "scene", sc.id, ch.id, scIdx, refreshStructure);
         scRow.onclick = () => {
           switchView("editor");
           loadScene(sc.id);
@@ -513,6 +546,7 @@ async function loadScene(sceneId: string) {
     setDirty(false);
     await refreshStructure();
     refreshSnapshots();
+    scheduleInlineDiagnostics(featureCtx);
   } catch (e) {
     toast(`Szene konnte nicht geladen werden: ${e}`, "error");
   }
@@ -580,7 +614,10 @@ async function renderCorkboard() {
       grid.innerHTML = `<p class="hint">Keine Szenen vorhanden.</p>`;
       return;
     }
+    const chapterCounters = new Map<string, number>();
     for (const card of cards) {
+      const idxInChapter = chapterCounters.get(card.chapter_id) ?? 0;
+      chapterCounters.set(card.chapter_id, idxInChapter + 1);
       const el = document.createElement("div");
       el.className = `scene-card status-${card.status}`;
       el.innerHTML = `
@@ -596,6 +633,10 @@ async function renderCorkboard() {
           ${card.present.length ? `<span class="badge">👥 ${esc(card.present.join(", "))}</span>` : ""}
         </div>
       `;
+      attachCardDragAndDrop(el, card.scene_id, card.chapter_id, idxInChapter, async () => {
+        await refreshStructure();
+        await renderCorkboard();
+      });
       el.onclick = () => {
         switchView("editor");
         loadScene(card.scene_id);
@@ -818,7 +859,11 @@ async function handleExportFile() {
   });
   if (!destPath) return;
   try {
-    const bytes = await invoke<number>("export_to_file", { format, destPath });
+    const bytes = await invoke<number>("export_to_file", {
+      format,
+      destPath,
+      options: getExportOptions(),
+    });
     toast(`Exportiert (${bytes.toLocaleString("de-DE")} Bytes) nach ${destPath}`, "ok");
   } catch (e) {
     toast(`Export fehlgeschlagen: ${e}`, "error");
@@ -1241,8 +1286,18 @@ async function loadAndApplyUiSettings() {
     $<HTMLInputElement>("set-rules").value = s.nlprule_rules_path;
     $<HTMLInputElement>("set-tok").value = s.nlprule_tokenizer_path;
     $<HTMLInputElement>("set-goal").value = String(s.daily_word_goal);
+    $<HTMLInputElement>("set-autosave").value = String(s.autosave_interval_secs ?? 30);
+    $<HTMLInputElement>("set-smart-quotes").checked = s.smart_quotes ?? true;
+    $<HTMLInputElement>("set-typewriter").checked = s.typewriter_mode ?? false;
+    $<HTMLInputElement>("set-inline-highlights").checked = s.inline_highlights ?? true;
     $<HTMLInputElement>("set-dark").checked = s.dark_mode;
     $<HTMLInputElement>("set-auto-update").checked = s.auto_check_updates;
+    configureAutoSave(featureCtx, s.autosave_interval_secs ?? 30);
+    setEditorModes({
+      smartQuotes: s.smart_quotes ?? true,
+      typewriter: s.typewriter_mode ?? false,
+      inlineHighlights: s.inline_highlights ?? true,
+    });
     for (const task of ROUTING_TASKS) {
       const sel = document.getElementById(`route-${task}`) as HTMLSelectElement | null;
       if (sel && s.routing[task]) sel.value = s.routing[task];
@@ -1280,8 +1335,18 @@ async function applySettingsOneClick() {
     daily_word_goal: parseInt(val("set-goal"), 10) || 500,
     auto_check_updates: checked("set-auto-update"),
     last_project_path: lastProjectPath,
+    autosave_interval_secs: Math.max(0, parseInt(val("set-autosave"), 10) || 0),
+    smart_quotes: checked("set-smart-quotes"),
+    typewriter_mode: checked("set-typewriter"),
+    inline_highlights: checked("set-inline-highlights"),
   };
   applyTheme(settings.dark_mode);
+  configureAutoSave(featureCtx, settings.autosave_interval_secs);
+  setEditorModes({
+    smartQuotes: settings.smart_quotes,
+    typewriter: settings.typewriter_mode,
+    inlineHighlights: settings.inline_highlights,
+  });
   const progress = $("settings-progress");
   const bar = $<HTMLDivElement>("settings-progress-bar");
   const status = $("settings-status");
@@ -1483,6 +1548,8 @@ function wireEvents() {
   const markDirty = () => {
     updateEditorCounters();
     setDirty(true);
+    scheduleRecoveryDraft(featureCtx);
+    scheduleInlineDiagnostics(featureCtx);
   };
   $("editor").oninput = markDirty;
   $("scene-title-input").oninput = () => setDirty(true);
@@ -1798,8 +1865,35 @@ function wireEvents() {
   });
 }
 
+const featureCtx: FeatureContext = {
+  getWork: () => currentWork,
+  getScene: () => currentScene,
+  isDirty: () => isDirty,
+  setDirty,
+  saveCurrentScene,
+  loadScene,
+  refreshStructure,
+  switchView,
+  openModal,
+  closeModal,
+  toast,
+  updateEditorCounters,
+  selectCharacterById: (id: string) => {
+    selectedCharId = id;
+    switchView("characters");
+  },
+  selectGlossaryByTerm: (term: string) => {
+    selectedGlossTerm = term;
+    switchView("world");
+  },
+};
+
 async function init() {
   wireEvents();
+  initSearchAndReplace(featureCtx);
+  initEditorEnhancements(featureCtx);
+  initImportAndResources(featureCtx);
+  initBackupAndGit(featureCtx);
   try {
     const v = await invoke<string>("get_app_version");
     $("version-badge").textContent = `v${v}`;

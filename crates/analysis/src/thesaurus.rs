@@ -18,25 +18,58 @@ impl Thesaurus {
             if line.is_empty() || line.starts_with('#') {
                 continue;
             }
-            let Some((term, syns)) = line.split_once(';') else {
-                continue;
-            };
-            let term = term.trim();
-            if term.is_empty() {
-                continue;
-            }
-            let list: Vec<String> = syns
-                .split(',')
+            let parts: Vec<&str> = line
+                .split(';')
                 .map(str::trim)
                 .filter(|s| !s.is_empty())
-                .map(str::to_string)
                 .collect();
-            // Gegenrichtung mit aufnehmen, damit Lookup in beide Richtungen geht.
-            map.entry(term.to_lowercase()).or_default().extend(list.iter().cloned());
-            for s in &list {
-                map.entry(s.to_lowercase())
+            if parts.len() < 2 {
+                continue;
+            }
+            if parts.len() == 2 && parts[1].contains(',') {
+                // Einfaches Format: term;syn1,syn2,...
+                let term = parts[0];
+                let list: Vec<String> = parts[1]
+                    .split(',')
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_string)
+                    .collect();
+                map.entry(term.to_lowercase())
                     .or_default()
-                    .push(term.to_string());
+                    .extend(list.iter().cloned());
+                for s in &list {
+                    map.entry(s.to_lowercase())
+                        .or_default()
+                        .push(term.to_string());
+                }
+            } else {
+                // Standard-OpenThesaurus-Format: wort1;wort2;wort3;... (vollständige Synonymgruppe)
+                let cleaned: Vec<String> = parts
+                    .iter()
+                    .map(|p| {
+                        // Optionale Anmerkungen wie "(ugs.)" für den Lookup-Key abstreifen,
+                        // im Ergebnis aber lesbar halten.
+                        p.trim().to_string()
+                    })
+                    .collect();
+                for (i, w) in cleaned.iter().enumerate() {
+                    let key = w
+                        .split('(')
+                        .next()
+                        .unwrap_or(w)
+                        .trim()
+                        .to_lowercase();
+                    if key.is_empty() {
+                        continue;
+                    }
+                    let entry = map.entry(key).or_default();
+                    for (j, other) in cleaned.iter().enumerate() {
+                        if i != j {
+                            entry.push(other.clone());
+                        }
+                    }
+                }
             }
         }
         Thesaurus { map }
@@ -48,6 +81,10 @@ impl Thesaurus {
 
     pub fn len(&self) -> usize {
         self.map.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.map.is_empty()
     }
 
     /// Synonyme zu einem Begriff (case-insensitive), ohne Duplikate,

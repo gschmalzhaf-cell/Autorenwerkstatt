@@ -70,17 +70,15 @@ Einstellungen, CPU-Pfad ist Default. Das Modell wird über die Einstellungen
 („Modell jetzt laden“ oder „Ein-Klick übernehmen“) automatisch nach
 `~/.config/autorenwerkstatt/models` (Windows: `%APPDATA%\autorenwerkstatt\models`) geladen.
 
-## ToDo & Vorschläge
+## Umgesetzte ToDos & Meilensteine (v0.3.0)
 
-Ideen für kommende Versionen:
-
-- [ ] **Auto-Save & Crash-Recovery**: Automatisches Speichern alle 30 Sekunden (konfigurierbar) und Wiederherstellung ungesicherter Änderungen nach Absturz.
-- [ ] **Projektweite Suche & Ersetzen**: Volltextsuche (inkl. Regex und Groß-/Kleinschreibung) über alle Szenen, Figuren und Glossareinträge.
-- [ ] **Inline-Markierungen im Editor**: Satzeichen-, Stil- und Rechtschreibbefunde direkt im Text unterstreichen und per Klick/Kontextmenü korrigieren.
-- [ ] **Drag & Drop**: Szenen, Kapitel und Corkboard-Karten per Drag & Drop umsortieren und zwischen Kapiteln verschieben.
-- [ ] **Import-Assistent**: Bestehende Manuskripte aus `.docx`, `.md`, `.txt` oder Scrivener-Projekten direkt über die GUI importieren und automatisch in Kapitel/Szenen aufteilen.
-- [ ] **Ein-Klick-Ressourcen-Download**: Deutsches Standard-Wörterbuch, OpenThesaurus-Datenbank und nlprule-Binärdateien direkt aus den Einstellungen herunterladen (analog zum lokalen KI-Modell).
-- [ ] **Formatierungs-Toolbar & Split-Editor**: Markdown-Schnellformatierung (kursiv, fett, deutsche Anführungszeichen `„…“` automatisch), Schreibmaschinen-Modus (Cursor zentriert) und Split-View zum Parallel-Lesen zweier Szenen.
-- [ ] **Erweiterter Buchsatz-Export**: Typografie-Optionen für PDF/EPUB (Schriftart, Seitenformat A5/Taschenbuch, Kopf-/Fußzeilen, Inhaltsverzeichnis, Buchcover-Bild).
-- [ ] **Plattform-Builds & Signierung**: GitHub-Actions-Release-Matrix um macOS (`.dmg`) und Linux (`.AppImage`/`.deb`) erweitern; optional signierte Delta-Updates über `tauri-plugin-updater` + `TAURI_SIGNING_PRIVATE_KEY`.
-- [ ] **Projekt-Backup & Git-Integration**: Ein-Klick-ZIP-Backup und optionale Git-Commit-/Synchronisations-Bedienung direkt in der GUI.
+- [x] **Auto-Save & Crash-Recovery**: Konfigurierbares Auto-Save-Intervall (Standard 30 s) sowie automatische Wiederherstellung ungesicherter Entwürfe (`recovery/`) nach Absturz.
+- [x] **Projektweite Suche & Ersetzen**: Volltextsuche (inkl. Regex und Groß-/Kleinschreibung) über alle Szenen, Figuren und Glossareinträge mit Klick-Sprung und Ersetzen (inkl. automatischer Vorab-Snapshots).
+- [x] **Inline-Markierungen im Editor**: Satzeichen-, Füllwort- und Rechtschreibbefunde direkt im Editor hervorgehoben + klickbare Korrektur-Leiste.
+- [x] **Drag & Drop**: Szenen, Kapitel und Corkboard-Karten per Drag & Drop umsortieren und Szenen zwischen Kapiteln verschieben.
+- [x] **Import-Assistent**: Bestehende Manuskripte aus `.docx`, `.md` und `.txt` direkt über die GUI importieren und automatisch in Kapitel/Szenen aufteilen.
+- [x] **Ein-Klick-Ressourcen-Download**: Deutsches Wörterbuch, OpenThesaurus (ZIP-Entpackung) und nlprule-Binärdateien (GZ-Entpackung) direkt aus den Einstellungen herunterladen.
+- [x] **Formatierungs-Toolbar & Split-Editor**: Markdown-Schnellformatierung (Fett, Kursiv, Überschrift, Trennlinie), automatische deutsche Anführungszeichen (`„…“`), Schreibmaschinen-Modus (Cursor zentriert) und Split-View zum Parallel-Lesen einer zweiten Szene.
+- [x] **Erweiterter Buchsatz-Export**: Seitenformate (A4, A5, Taschenbuch 125×190 mm), Schriftarten (Helvetica, Times-Roman, Courier), Schriftgröße, Kopf-/Fußzeilen mit Seitenzahlen, Inhaltsverzeichnis, Autor-Metadaten und EPUB-Cover-Bild.
+- [x] **Plattform-Builds & Signierung**: GitHub-Actions-Release-Matrix für Windows (MSI + NSIS), macOS (`.dmg`) und Linux (`.AppImage`/`.deb`) inkl. optionaler Tauri-Signing-Unterstützung.
+- [x] **Projekt-Backup & Git-Integration**: Ein-Klick-ZIP-Backup sowie Git-Status, Init, Commit, Log, Pull & Push direkt in der GUI.
