@@ -14,7 +14,9 @@
       {
         "title": "Autorenwerkstatt",
         "width": 1280,
-        "height": 800
+        "height": 800,
+        "minWidth": 960,
+        "minHeight": 600
       }
     ],
     "security": {
@@ -23,7 +25,25 @@
   },
   "bundle": {
     "active": true,
-    "targets": "all",
-    "icon": []
+    "targets": ["msi", "nsis"],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico"
+    ],
+    "windows": {
+      "nsis": {
+        "displayName": "Autorenwerkstatt",
+        "languages": ["German", "English"],
+        "installerIcon": "icons/icon.ico",
+        "compression": "lzma"
+      },
+      "wix": {
+        "language": ["de-DE", "en-US"]
+      }
+    },
+    "shortDescription": "Schreibprogramm für Romane und Theaterstücke",
+    "longDescription": "Autorenwerkstatt: strukturierte Kapitel- und Szenenverwaltung, Figurenprofile, Glossar, Rechtschreib- und Grammatikprüfung, Thesaurus, Rede- und Satzeichenerkennung, Kontinuitäts- und Stilanalyse, Export in EPUB/PDF/Manuskriptformate. KI wahlweise über Mistral-API oder lokal eingebettet (llama.cpp, kein Ollama)."
   }
 }

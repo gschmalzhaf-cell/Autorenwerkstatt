@@ -50,7 +50,7 @@ jeder Maschine ohne Desktop-Abhängigkeiten läuft.
 3. **Gedächtnis** ✅ – Figuren-/Glossar-Extraktion per JSON-Schema (`ai::extract`), Apply mit Änderungsprotokoll, fuzzy Merge, Serien-Kontext-Export (`continuity::series_context_export`); Tauri-Commands `extract_scene_entities` / `apply_extracted_entities` / `series_context`
 4. **Handwerk** ✅ – Wörterbuch-Rechtschreibung mit Edit-Distanz-Vorschlägen (`analysis::spelling`), OpenThesaurus-Panel (`analysis::thesaurus`, Register-Filter), Stil-Analyse, naive Satzeichen-Regeln; Grammatik über nlprule hinter Feature `nlprule-grammar` (Binärdaten zur Laufzeit laden); Tauri-Commands `spellcheck_text` / `thesaurus_lookup`
 5. **Feinschliff** ✅ – Review-Queue (`core::review`, `review.json`, Annehmen/Verwerfen mit Snapshot, `editor::apply_suggestion`), Perspektiven-Tracker (`check_pov_switches`), Timeline-Konsistenz (`check_timeline_consistency`: Tag-/Tageszeit-Reihenfolge), Corkboard (`scene_cards`) + Drei-Akt-Beat-Sheet; Tauri-Commands `enqueue_scene_review` / `review_queue` / `resolve_suggestion` / `scene_cards` / `beat_sheet`
-6. **Veröffentlichung** – EPUB/PDF-Export, Statistik, Prompt-Bibliothek, Diff
+6. **Veröffentlichung** ✅ – EPUB 3 als echtes ZIP (`export::epub`), minimaler PDF-Writer (`export::pdf`, Helvetica/WinAnsi, keine externen Libs), Trenn-Prüfliste Wolf-Schneider (`export::separation`), Schreibstatistik (`storage::stats`, `stats.json` + Tagesziel), Prompt-Bibliothek mit Platzhaltern (`storage::prompts`), LCS-Zeilen-Diff für Snapshots (`editor::diff`); Tauri-Commands `export_to_file` / `check_separations` / `record_stats` / `list_prompts` / `render_prompt` / `diff_snapshots`
 
 ## Lokale KI aktivieren
 
