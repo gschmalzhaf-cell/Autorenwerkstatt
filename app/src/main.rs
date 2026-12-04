@@ -285,6 +285,21 @@ fn series_context(state: State<AppState>) -> Result<String, String> {
     ))
 }
 
+#[tauri::command]
+fn spellcheck_text(text: String, dict_path: String) -> Result<serde_json::Value, String> {
+    let dict = autorenwerkstatt_analysis::Dictionary::from_file(&PathBuf::from(&dict_path))
+        .map_err(|e| format!("Wörterbuch „{dict_path}“ nicht ladbar: {e}"))?;
+    let issues = dict.check(&text);
+    serde_json::to_value(&issues).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn thesaurus_lookup(term: String, thesaurus_path: String, register: Option<String>) -> Result<Vec<String>, String> {
+    let th = autorenwerkstatt_analysis::Thesaurus::from_file(&PathBuf::from(&thesaurus_path))
+        .map_err(|e| format!("Thesaurus „{thesaurus_path}“ nicht ladbar: {e}"))?;
+    Ok(th.lookup(&term, register.as_deref()))
+}
+
 fn default_models_dir() -> PathBuf {
     let base = std::env::var_os("APPDATA")
         .map(PathBuf::from)
@@ -316,6 +331,8 @@ fn main() {
             extract_scene_entities,
             apply_extracted_entities,
             series_context,
+            spellcheck_text,
+            thesaurus_lookup,
         ])
         .run(tauri::generate_context!())
         .expect("Fehler beim Starten der App");
