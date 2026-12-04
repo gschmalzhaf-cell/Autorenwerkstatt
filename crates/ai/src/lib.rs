@@ -2,10 +2,16 @@
 //! Task-Routing mit Fallback-Kette. LocalLlama (llama-cpp-2) folgt in Phase 2
 //! hinter einem Cargo-Feature.
 
+pub mod download;
 pub mod mistral;
+#[cfg(feature = "local-llama")]
+pub mod local;
 pub mod routing;
 
+pub use download::{available_ram_gb, download_model, pick_quantization, ModelSpec, DEFAULT_MODEL};
 pub use mistral::MistralClient;
+#[cfg(feature = "local-llama")]
+pub use local::LocalLlama;
 pub use routing::{Router, RoutingError};
 
 use async_trait::async_trait;

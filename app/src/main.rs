@@ -1,14 +1,33 @@
 //! Tauri-Backend: exponiert die Core-/Storage-/Analyse-Crates als Commands.
 //! Das Web-Frontend ruft sie per `invoke()` auf.
 
+use autorenwerkstatt_ai::{Prompt, Router, RoutingConfig, Task, MistralClient};
 use autorenwerkstatt_core::{Scene, Work, WorkKind};
 use autorenwerkstatt_storage as storage;
+use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::sync::Mutex;
-use tauri::State;
+use tauri::{ipc::Channel, State};
 
 struct AppState {
     project: Mutex<Option<storage::Project>>,
+    router: Mutex<Option<Router>>,
+    models_dir: PathBuf,
+}
+
+fn task_from_str(s: &str) -> Task {
+    match s {
+        "summarize" => Task::Summarize,
+        "character_extraction" => Task::CharacterExtraction,
+        "glossary_extraction" => Task::GlossaryExtraction,
+        "dialogue_attribution" => Task::DialogueAttribution,
+        "punctuation_review" => Task::PunctuationReview,
+        "style_feedback" => Task::StyleFeedback,
+        "continuity_check" => Task::ContinuityCheck,
+        "series_context" => Task::SeriesContext,
+        _ => Task::Chat,
+    }
 }
 
 #[tauri::command]
@@ -102,10 +121,92 @@ fn export_work(state: State<AppState>, format: String) -> Result<String, String>
     autorenwerkstatt_export::export(&project.work, format).map_err(|e| e.to_string())
 }
 
+#[tauri::command]
+fn configure_ai(state: State<AppState>, api_key: String) -> Result<(), String> {
+    let mut providers: Vec<Arc<dyn autorenwerkstatt_ai::LlmProvider>> = Vec::new();
+    if !api_key.trim().is_empty() {
+        providers.push(Arc::new(MistralClient::new(api_key)));
+    }
+    #[cfg(feature = "local-llama")]
+    {
+        let model_path = state
+            .models_dir
+            .join(autorenwerkstatt_ai::DEFAULT_MODEL.filename());
+        providers.push(Arc::new(
+            autorenwerkstatt_ai::LocalLlama::new(model_path).with_context_size(8192),
+        ));
+    }
+    // Bevorzugtes Routing: lokal für Satzeichen/Rede/NER, Mistral fürs Lektorat.
+    let mut preferences = HashMap::new();
+    preferences.insert(Task::PunctuationReview, "local".to_string());
+    preferences.insert(Task::DialogueAttribution, "local".to_string());
+    preferences.insert(Task::StyleFeedback, "mistral".to_string());
+    preferences.insert(Task::CharacterExtraction, "mistral".to_string());
+    preferences.insert(Task::GlossaryExtraction, "mistral".to_string());
+    *state.router.lock().unwrap() = Some(Router::new(
+        providers,
+        RoutingConfig { preferences },
+    ));
+    Ok(())
+}
+
+#[tauri::command]
+async fn ensure_local_model(
+    state: State<'_, AppState>,
+    on_progress: Channel<f32>,
+) -> Result<String, String> {
+    let dest = state.models_dir.clone();
+    let path = autorenwerkstatt_ai::download_model(
+        &autorenwerkstatt_ai::DEFAULT_MODEL,
+        &dest,
+        |p| {
+            let _ = on_progress.send(p);
+        },
+    )
+    .await
+    .map_err(|e| e.to_string())?;
+    Ok(path.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+async fn ai_complete(
+    state: State<'_, AppState>,
+    task: String,
+    system: Option<String>,
+    user: String,
+    on_token: Channel<String>,
+) -> Result<String, String> {
+    let router = state
+        .router
+        .lock()
+        .unwrap()
+        .clone()
+        .ok_or("KI nicht konfiguriert (configure_ai aufrufen)")?;
+    let prompt = Prompt { system, user };
+    let mut sink = |t: String| {
+        let _ = on_token.send(t);
+    };
+    router
+        .complete_stream(task_from_str(&task), &prompt, &mut sink)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+fn default_models_dir() -> PathBuf {
+    let base = std::env::var_os("APPDATA")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
+        .unwrap_or_else(|| PathBuf::from("."));
+    base.join("autorenwerkstatt").join("models")
+}
+
 fn main() {
+    let models_dir = default_models_dir();
     tauri::Builder::default()
         .manage(AppState {
             project: Mutex::new(None),
+            router: Mutex::new(None),
+            models_dir,
         })
         .invoke_handler(tauri::generate_handler![
             create_project,
@@ -116,6 +217,9 @@ fn main() {
             analyze_scene,
             continuity_report,
             export_work,
+            configure_ai,
+            ensure_local_model,
+            ai_complete,
         ])
         .run(tauri::generate_context!())
         .expect("Fehler beim Starten der App");

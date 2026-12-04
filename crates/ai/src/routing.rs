@@ -20,6 +20,7 @@ pub struct RoutingConfig {
     pub preferences: HashMap<Task, String>,
 }
 
+#[derive(Clone)]
 pub struct Router {
     providers: Vec<Arc<dyn LlmProvider>>,
     config: RoutingConfig,

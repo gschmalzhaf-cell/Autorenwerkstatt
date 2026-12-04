@@ -45,12 +45,23 @@ jeder Maschine ohne Desktop-Abhängigkeiten läuft.
 
 ## Roadmap
 
-1. **Fundament** – Datenmodell, Speicherung, Tauri-Grundgerüst ✅ (dieser Stand: Crates + App-Scaffold)
-2. **KI-Adern** – LlmProvider ✅ (Trait + MistralClient + Routing), LocalLlama (llama-cpp-2) als Nächstes
+1. **Fundament** – Datenmodell, Speicherung, Tauri-Grundgerüst ✅
+2. **KI-Adern** ✅ – `LlmProvider`-Trait, `MistralClient` (SSE + JSON-Schema), Task-Routing mit Fallback, `LocalLlama` (llama-cpp-2, Feature `local-llama`) mit Lazy-Load, Auto-Download (LeoLM GGUF von Hugging Face, Quantisierung nach RAM) und Fortschritts-Callback; Tauri-Commands `configure_ai` / `ensure_local_model` / `ai_complete` (Streaming per `Channel`)
 3. **Gedächtnis** – Figuren-/Glossar-Extraktion per JSON-Schema
 4. **Handwerk** – nlprule + Wörterbuch + Thesaurus + Stil-Analyse ✅ (erste Stufe)
 5. **Feinschliff** – Review-Queue für Rede/Satzeichen, Perspektiven-Tracker, Corkboard
 6. **Veröffentlichung** – EPUB/PDF-Export, Statistik, Prompt-Bibliothek, Diff
+
+## Lokale KI aktivieren
+
+```bash
+cargo build -p autorenwerkstatt-app --features local-llama
+```
+
+Braucht C/C++-Toolchain und libclang (bindgen); GPU-Layer optional über
+`LocalLlama::with_gpu_layers`, CPU-Pfad ist Default. Das Modell wird beim
+ersten `ensure_local_model` automatisch nach `~/.config/autorenwerkstatt/models`
+(Windows: `%APPDATA%\autorenwerkstatt\models`) geladen.
 
 ## KI-Routing
 
