@@ -9,6 +9,12 @@
 //!   snapshots/<scene_id>/<ts>.md  # Versions-Snapshots je Szene
 //! ```
 
+pub mod prompts;
+pub mod stats;
+
+pub use prompts::{default_prompts, load_prompts, render, save_prompts, PromptTemplate};
+pub use stats::{goal_progress, load_stats, record_word_count, save_stats, today_day, StatEntry, Stats};
+
 use autorenwerkstatt_core::{Scene, Suggestion, Work, WorkKind};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};

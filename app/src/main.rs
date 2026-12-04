@@ -397,6 +397,82 @@ fn beat_sheet(state: State<AppState>) -> Result<serde_json::Value, String> {
         .map_err(|e| e.to_string())
 }
 
+#[tauri::command]
+fn export_to_file(
+    state: State<AppState>,
+    format: String,
+    dest_path: String,
+) -> Result<usize, String> {
+    let guard = state.project.lock().unwrap();
+    let project = guard.as_ref().ok_or("Kein Projekt geöffnet")?;
+    let bytes = match format.as_str() {
+        "epub" => autorenwerkstatt_export::export_bytes(&project.work, autorenwerkstatt_export::ExportFormat::Epub),
+        "pdf" => autorenwerkstatt_export::export_bytes(&project.work, autorenwerkstatt_export::ExportFormat::Pdf),
+        "markdown" => autorenwerkstatt_export::export_bytes(&project.work, autorenwerkstatt_export::ExportFormat::Markdown),
+        "txt" => autorenwerkstatt_export::export_bytes(&project.work, autorenwerkstatt_export::ExportFormat::PlainText),
+        "stage" => autorenwerkstatt_export::export_bytes(&project.work, autorenwerkstatt_export::ExportFormat::StageManuscript),
+        other => return Err(format!("Unbekanntes Format: {other}")),
+    }
+    .map_err(|e| e.to_string())?;
+    std::fs::write(&dest_path, &bytes).map_err(|e| e.to_string())?;
+    Ok(bytes.len())
+}
+
+#[tauri::command]
+fn check_separations(state: State<AppState>, scene_id: String) -> Result<serde_json::Value, String> {
+    let guard = state.project.lock().unwrap();
+    let project = guard.as_ref().ok_or("Kein Projekt geöffnet")?;
+    let (_, scene) = project.work.find_scene(&scene_id).ok_or("Szene nicht gefunden")?;
+    let issues = autorenwerkstatt_export::check_separations(&scene.text).map_err(|e| e.to_string())?;
+    serde_json::to_value(&issues).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn record_stats(state: State<AppState>) -> Result<serde_json::Value, String> {
+    let guard = state.project.lock().unwrap();
+    let project = guard.as_ref().ok_or("Kein Projekt geöffnet")?;
+    let stats = storage::record_word_count(&project.root, project.work.word_count())
+        .map_err(|e| e.to_string())?;
+    serde_json::to_value(storage::goal_progress(&stats)).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn list_prompts(state: State<AppState>) -> Result<serde_json::Value, String> {
+    let guard = state.project.lock().unwrap();
+    let project = guard.as_ref().ok_or("Kein Projekt geöffnet")?;
+    let prompts = storage::load_prompts(&project.root).map_err(|e| e.to_string())?;
+    serde_json::to_value(&prompts).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn render_prompt(state: State<AppState>, name: String, scene_text: String) -> Result<String, String> {
+    let guard = state.project.lock().unwrap();
+    let project = guard.as_ref().ok_or("Kein Projekt geöffnet")?;
+    let prompts = storage::load_prompts(&project.root).map_err(|e| e.to_string())?;
+    let tmpl = prompts.iter().find(|p| p.name == name).ok_or("Prompt nicht gefunden")?;
+    let mut vars = std::collections::HashMap::new();
+    vars.insert("scene".to_string(), scene_text);
+    Ok(storage::render(&tmpl.template, &vars))
+}
+
+#[tauri::command]
+fn diff_snapshots(
+    state: State<AppState>,
+    scene_id: String,
+    older: usize,
+    newer: usize,
+) -> Result<serde_json::Value, String> {
+    let guard = state.project.lock().unwrap();
+    let project = guard.as_ref().ok_or("Kein Projekt geöffnet")?;
+    let snaps = storage::list_snapshots(&project.root, &scene_id).map_err(|e| e.to_string())?;
+    if snaps.len() < 2 || older >= snaps.len() || newer >= snaps.len() || older == newer {
+        return Err("Ungültige Snapshot-Indizes".into());
+    }
+    let old = std::fs::read_to_string(&snaps[older]).map_err(|e| e.to_string())?;
+    let new = std::fs::read_to_string(&snaps[newer]).map_err(|e| e.to_string())?;
+    serde_json::to_value(autorenwerkstatt_editor::diff_lines(&old, &new)).map_err(|e| e.to_string())
+}
+
 fn default_models_dir() -> PathBuf {
     let base = std::env::var_os("APPDATA")
         .map(PathBuf::from)
@@ -435,6 +511,12 @@ fn main() {
             resolve_suggestion,
             scene_cards,
             beat_sheet,
+            export_to_file,
+            check_separations,
+            record_stats,
+            list_prompts,
+            render_prompt,
+            diff_snapshots,
         ])
         .run(tauri::generate_context!())
         .expect("Fehler beim Starten der App");

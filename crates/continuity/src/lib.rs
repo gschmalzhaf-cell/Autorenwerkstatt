@@ -512,7 +512,7 @@ mod tests {
 
     #[test]
     fn cards_and_beat_sheet() {
-        let mut w = work_with_pov_gap();
+        let w = work_with_pov_gap();
         let cards = scene_cards(&w);
         assert_eq!(cards.len(), 1);
         assert_eq!(cards[0].title, "Szene 1");

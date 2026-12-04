@@ -1,6 +1,11 @@
-//! Exportformate. EPUB/PDF folgen in Phase 5 (printpdf / epub-builder /
-//! headless Chromium); Markdown, Plain Text und Bühnenmanuskript sind jetzt
-//! verfügbar.
+//! Exportformate: Markdown, Plain Text, Bühnenmanuskript, EPUB 3 (ZIP),
+//! minimaler PDF-Writer, Trenn-Prüfliste.
+
+pub mod epub;
+pub mod pdf;
+pub mod separation;
+
+pub use separation::{check_separations, SeparationIssue};
 
 use autorenwerkstatt_core::{Work, WorkKind};
 use thiserror::Error;
@@ -9,6 +14,8 @@ use thiserror::Error;
 pub enum ExportError {
     #[error("Format „{0}“ ist in dieser Ausbaustufe noch nicht implementiert")]
     Unsupported(&'static str),
+    #[error("Schreibfehler: {0}")]
+    Write(String),
 }
 
 pub type Result<T> = std::result::Result<T, ExportError>;
@@ -39,8 +46,17 @@ pub fn export(work: &Work, format: ExportFormat) -> Result<String> {
         ExportFormat::Markdown => Ok(to_markdown(work)),
         ExportFormat::PlainText => Ok(to_plain_text(work)),
         ExportFormat::StageManuscript => Ok(to_stage_manuscript(work)),
-        ExportFormat::Epub => Err(ExportError::Unsupported("epub")),
-        ExportFormat::Pdf => Err(ExportError::Unsupported("pdf")),
+        ExportFormat::Epub => Err(ExportError::Unsupported("epub (binär – export_bytes nutzen)")),
+        ExportFormat::Pdf => Err(ExportError::Unsupported("pdf (binär – export_bytes nutzen)")),
+    }
+}
+
+/// Binäre Formate (EPUB/PDF) als Byte-Vektor.
+pub fn export_bytes(work: &Work, format: ExportFormat) -> Result<Vec<u8>> {
+    match format {
+        ExportFormat::Epub => epub::to_epub(work),
+        ExportFormat::Pdf => Ok(pdf::to_pdf(work)),
+        _ => Ok(export(work, format)?.into_bytes()),
     }
 }
 
@@ -170,10 +186,10 @@ mod tests {
     }
 
     #[test]
-    fn unsupported_formats_error() {
-        assert!(matches!(
-            export(&sample(), ExportFormat::Epub),
-            Err(ExportError::Unsupported("epub"))
-        ));
+    fn binary_formats_via_export_bytes() {
+        let bytes = export_bytes(&sample(), ExportFormat::Epub).unwrap();
+        assert!(bytes.starts_with(b"PK"));
+        let pdf = export_bytes(&sample(), ExportFormat::Pdf).unwrap();
+        assert!(pdf.starts_with(b"%PDF"));
     }
 }

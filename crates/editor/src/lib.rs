@@ -1,5 +1,9 @@
 //! Textbuffer- und Szenenlogik für den Editor.
 
+pub mod diff;
+
+pub use diff::{diff_lines, DiffLine, DiffLineKind};
+
 use autorenwerkstatt_core::{Scene, Suggestion};
 
 #[derive(Debug, Clone, Default)]

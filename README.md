@@ -49,7 +49,7 @@ jeder Maschine ohne Desktop-Abhängigkeiten läuft.
 2. **KI-Adern** ✅ – `LlmProvider`-Trait, `MistralClient` (SSE + JSON-Schema), Task-Routing mit Fallback, `LocalLlama` (llama-cpp-2, Feature `local-llama`) mit Lazy-Load, Auto-Download (LeoLM GGUF von Hugging Face, Quantisierung nach RAM) und Fortschritts-Callback; Tauri-Commands `configure_ai` / `ensure_local_model` / `ai_complete` (Streaming per `Channel`)
 3. **Gedächtnis** ✅ – Figuren-/Glossar-Extraktion per JSON-Schema (`ai::extract`), Apply mit Änderungsprotokoll, fuzzy Merge, Serien-Kontext-Export (`continuity::series_context_export`); Tauri-Commands `extract_scene_entities` / `apply_extracted_entities` / `series_context`
 4. **Handwerk** ✅ – Wörterbuch-Rechtschreibung mit Edit-Distanz-Vorschlägen (`analysis::spelling`), OpenThesaurus-Panel (`analysis::thesaurus`, Register-Filter), Stil-Analyse, naive Satzeichen-Regeln; Grammatik über nlprule hinter Feature `nlprule-grammar` (Binärdaten zur Laufzeit laden); Tauri-Commands `spellcheck_text` / `thesaurus_lookup`
-5. **Feinschliff** – Review-Queue für Rede/Satzeichen, Perspektiven-Tracker, Corkboard
+5. **Feinschliff** ✅ – Review-Queue (`core::review`, `review.json`, Annehmen/Verwerfen mit Snapshot, `editor::apply_suggestion`), Perspektiven-Tracker (`check_pov_switches`), Timeline-Konsistenz (`check_timeline_consistency`: Tag-/Tageszeit-Reihenfolge), Corkboard (`scene_cards`) + Drei-Akt-Beat-Sheet; Tauri-Commands `enqueue_scene_review` / `review_queue` / `resolve_suggestion` / `scene_cards` / `beat_sheet`
 6. **Veröffentlichung** – EPUB/PDF-Export, Statistik, Prompt-Bibliothek, Diff
 
 ## Lokale KI aktivieren

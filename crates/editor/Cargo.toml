@@ -7,3 +7,4 @@ repository.workspace = true
 
 [dependencies]
 autorenwerkstatt-core.workspace = true
+serde.workspace = true
