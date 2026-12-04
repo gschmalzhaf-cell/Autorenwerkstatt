@@ -1,10 +1,41 @@
-:root {
-  color-scheme: light dark;
+:root, :root[data-theme="dark"] {
+  color-scheme: dark;
   --bg: #1e1f24;
   --fg: #e6e6ea;
   --panel: #26272e;
   --accent: #7aa2f7;
 }
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f7f7f9;
+  --fg: #1e1f24;
+  --panel: #ffffff;
+  --accent: #3b6fd4;
+}
+
+#app.focus-mode #sidebar, #app.focus-mode #panel { display: none; }
+#app.focus-mode { grid-template-columns: 1fr; }
+
+.modal {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.55);
+  display: flex; align-items: center; justify-content: center; z-index: 10;
+}
+.modal.hidden { display: none; }
+.modal-box {
+  background: var(--panel); color: var(--fg);
+  padding: 1.25rem 1.5rem; border-radius: 8px; width: 480px; max-height: 85vh; overflow-y: auto;
+}
+.modal-box label { display: block; margin: 0.5rem 0; font-size: 0.85rem; }
+.modal-box label.row { display: flex; gap: 0.4rem; align-items: center; }
+.modal-box input[type="text"], .modal-box input[type="password"], .modal-box input:not([type]) {
+  width: 100%; margin-top: 0.2rem;
+}
+.modal-actions { display: flex; gap: 0.5rem; margin-top: 1rem; }
+.progress { height: 8px; background: #0003; border-radius: 4px; margin-top: 0.75rem; overflow: hidden; }
+.progress.hidden { display: none; }
+#settings-progress-bar { height: 100%; width: 0; background: var(--accent); transition: width 0.2s; }
+#settings-status { font-size: 0.8rem; color: #999; white-space: pre-line; }
 
 * { box-sizing: border-box; }
 

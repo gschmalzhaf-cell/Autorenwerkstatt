@@ -14,6 +14,51 @@ struct AppState {
     project: Mutex<Option<storage::Project>>,
     router: Mutex<Option<Router>>,
     models_dir: PathBuf,
+    config_dir: PathBuf,
+}
+
+fn build_router(settings: &storage::AppSettings, models_dir: &PathBuf) -> Router {
+    let mut providers: Vec<Arc<dyn autorenwerkstatt_ai::LlmProvider>> = Vec::new();
+    if !settings.mistral_api_key.trim().is_empty() {
+        providers.push(Arc::new(
+            MistralClient::with_model(
+                settings.mistral_api_key.clone(),
+                settings.mistral_model.clone(),
+            ),
+        ));
+    }
+    #[cfg(feature = "local-llama")]
+    if settings.use_local {
+        let model_path = if settings.local_model_file.trim().is_empty() {
+            models_dir.join(autorenwerkstatt_ai::DEFAULT_MODEL.filename())
+        } else {
+            PathBuf::from(&settings.local_model_file)
+        };
+        providers.push(Arc::new(
+            autorenwerkstatt_ai::LocalLlama::new(model_path)
+                .with_gpu_layers(settings.n_gpu_layers)
+                .with_context_size(8192),
+        ));
+    }
+    let preferences = settings
+        .routing
+        .iter()
+        .filter_map(|(k, v)| {
+            let task = match k.as_str() {
+                "summarize" => Task::Summarize,
+                "character_extraction" => Task::CharacterExtraction,
+                "glossary_extraction" => Task::GlossaryExtraction,
+                "dialogue_attribution" => Task::DialogueAttribution,
+                "punctuation_review" => Task::PunctuationReview,
+                "style_feedback" => Task::StyleFeedback,
+                "continuity_check" => Task::ContinuityCheck,
+                "series_context" => Task::SeriesContext,
+                _ => Task::Chat,
+            };
+            Some((task, v.clone()))
+        })
+        .collect();
+    Router::new(providers, RoutingConfig { preferences })
 }
 
 fn task_from_str(s: &str) -> Task {
@@ -122,32 +167,55 @@ fn export_work(state: State<AppState>, format: String) -> Result<String, String>
 }
 
 #[tauri::command]
-fn configure_ai(state: State<AppState>, api_key: String) -> Result<(), String> {
-    let mut providers: Vec<Arc<dyn autorenwerkstatt_ai::LlmProvider>> = Vec::new();
-    if !api_key.trim().is_empty() {
-        providers.push(Arc::new(MistralClient::new(api_key)));
-    }
+fn get_settings(state: State<AppState>) -> Result<storage::AppSettings, String> {
+    storage::load_settings(&state.config_dir).map_err(|e| e.to_string())
+}
+
+/// Ein-Klick: Einstellungen speichern, Router neu aufbauen und – falls
+/// aktiviert – das lokale Modell automatisch herunterladen (Fortschritt per Channel).
+#[tauri::command]
+async fn apply_settings(
+    state: State<'_, AppState>,
+    settings: storage::AppSettings,
+    on_progress: Channel<f32>,
+) -> Result<String, String> {
+    storage::save_settings(&state.config_dir, &settings).map_err(|e| e.to_string())?;
+    let router = build_router(&settings, &state.models_dir);
+    *state.router.lock().unwrap() = Some(router);
+
+    let mut summary = vec!["Router neu aufgebaut.".to_string()];
     #[cfg(feature = "local-llama")]
-    {
-        let model_path = state
-            .models_dir
-            .join(autorenwerkstatt_ai::DEFAULT_MODEL.filename());
-        providers.push(Arc::new(
-            autorenwerkstatt_ai::LocalLlama::new(model_path).with_context_size(8192),
-        ));
+    if settings.use_local {
+        let model_path = if settings.local_model_file.trim().is_empty() {
+            state.models_dir.join(autorenwerkstatt_ai::DEFAULT_MODEL.filename())
+        } else {
+            PathBuf::from(&settings.local_model_file)
+        };
+        if !model_path.is_file() {
+            if settings.auto_download_model {
+                on_progress.send(0.0).ok();
+                let path = autorenwerkstatt_ai::download_model(
+                    &autorenwerkstatt_ai::DEFAULT_MODEL,
+                    &state.models_dir,
+                    |p| {
+                        let _ = on_progress.send(p);
+                    },
+                )
+                .await
+                .map_err(|e| e.to_string())?;
+                summary.push(format!("Modell geladen: {}", path.display()));
+            } else {
+                return Err(format!(
+                    "Modell fehlt: {} (Auto-Download deaktiviert)",
+                    model_path.display()
+                ));
+            }
+        } else {
+            summary.push(format!("Lokales Modell vorhanden: {}", model_path.display()));
+        }
     }
-    // Bevorzugtes Routing: lokal für Satzeichen/Rede/NER, Mistral fürs Lektorat.
-    let mut preferences = HashMap::new();
-    preferences.insert(Task::PunctuationReview, "local".to_string());
-    preferences.insert(Task::DialogueAttribution, "local".to_string());
-    preferences.insert(Task::StyleFeedback, "mistral".to_string());
-    preferences.insert(Task::CharacterExtraction, "mistral".to_string());
-    preferences.insert(Task::GlossaryExtraction, "mistral".to_string());
-    *state.router.lock().unwrap() = Some(Router::new(
-        providers,
-        RoutingConfig { preferences },
-    ));
-    Ok(())
+    summary.push("Einstellungen gespeichert.".to_string());
+    Ok(summary.join("\n"))
 }
 
 #[tauri::command]
@@ -482,12 +550,17 @@ fn default_models_dir() -> PathBuf {
 }
 
 fn main() {
-    let models_dir = default_models_dir();
+    let config_dir = default_models_dir()
+        .parent()
+        .map(|p| p.to_path_buf())
+        .unwrap_or_else(|| PathBuf::from("."));
+    let models_dir = config_dir.join("models");
     tauri::Builder::default()
         .manage(AppState {
             project: Mutex::new(None),
             router: Mutex::new(None),
             models_dir,
+            config_dir,
         })
         .invoke_handler(tauri::generate_handler![
             create_project,
@@ -498,7 +571,8 @@ fn main() {
             analyze_scene,
             continuity_report,
             export_work,
-            configure_ai,
+            get_settings,
+            apply_settings,
             ensure_local_model,
             ai_complete,
             extract_scene_entities,

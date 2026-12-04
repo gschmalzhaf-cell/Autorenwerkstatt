@@ -10,9 +10,11 @@
 //! ```
 
 pub mod prompts;
+pub mod settings;
 pub mod stats;
 
 pub use prompts::{default_prompts, load_prompts, render, save_prompts, PromptTemplate};
+pub use settings::{load_settings, save_settings, AppSettings, SETTINGS_FILE};
 pub use stats::{goal_progress, load_stats, record_word_count, save_stats, today_day, StatEntry, Stats};
 
 use autorenwerkstatt_core::{Scene, Suggestion, Work, WorkKind};

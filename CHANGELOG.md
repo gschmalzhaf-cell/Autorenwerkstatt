@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an diesem Projekt werden hier dokumentiert.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionierung [Semantic Versioning](https://semver.org/lang/de/).
 
+## [Unreleased]
+
+### Hinzugefügt
+- **Zentrale Einstellungen in der App** („Ein-Klick übernehmen“): Mistral-API-Key und Modell, lokale KI inkl. GGUF-Pfad, Auto-Download mit Fortschrittsbalken, GPU-Layer, Routing-Vorgaben, Wörterbuch-/Thesaurus-/nlprule-Pfade, tägliches Wortziel, Dark Mode, Fokus-Modus – persistiert in `settings.json` im App-Konfig-Verzeichnis und sofort aktiv.
+- **Dark Mode / Fokus-Modus** als Umschalter im Frontend.
+
 ## [0.1.0] – 2026-12-04
 
 Erster öffentlicher Release (Windows, MSI + NSIS-Installer).

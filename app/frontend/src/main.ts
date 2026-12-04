@@ -1,5 +1,96 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke, Channel } from "@tauri-apps/api/core";
 import "./style.css";
+
+interface AppSettings {
+  mistral_api_key: string;
+  mistral_model: string;
+  use_local: boolean;
+  local_model_file: string;
+  auto_download_model: boolean;
+  n_gpu_layers: number;
+  routing: Record<string, string>;
+  dict_path: string;
+  thesaurus_path: string;
+  nlprule_rules_path: string;
+  nlprule_tokenizer_path: string;
+  dark_mode: boolean;
+  focus_mode: boolean;
+  daily_word_goal: number;
+}
+
+function applyTheme(dark: boolean) {
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+}
+function applyFocus(focus: boolean) {
+  document.getElementById("app")!.classList.toggle("focus-mode", focus);
+}
+
+async function loadAndApplyUiSettings() {
+  try {
+    const s = await invoke<AppSettings>("get_settings");
+    applyTheme(s.dark_mode);
+    applyFocus(s.focus_mode);
+    (document.getElementById("set-api-key") as HTMLInputElement).value = s.mistral_api_key;
+    (document.getElementById("set-model") as HTMLInputElement).value = s.mistral_model;
+    (document.getElementById("set-local") as HTMLInputElement).checked = s.use_local;
+    (document.getElementById("set-model-file") as HTMLInputElement).value = s.local_model_file;
+    (document.getElementById("set-autodl") as HTMLInputElement).checked = s.auto_download_model;
+    (document.getElementById("set-gpu") as HTMLInputElement).value = String(s.n_gpu_layers);
+    (document.getElementById("set-dict") as HTMLInputElement).value = s.dict_path;
+    (document.getElementById("set-thes") as HTMLInputElement).value = s.thesaurus_path;
+    (document.getElementById("set-rules") as HTMLInputElement).value = s.nlprule_rules_path;
+    (document.getElementById("set-tok") as HTMLInputElement).value = s.nlprule_tokenizer_path;
+    (document.getElementById("set-goal") as HTMLInputElement).value = String(s.daily_word_goal);
+    (document.getElementById("set-dark") as HTMLInputElement).checked = s.dark_mode;
+  } catch (e) {
+    console.warn("Settings laden fehlgeschlagen:", e);
+  }
+}
+
+async function applySettingsOneClick() {
+  const val = (id: string) => (document.getElementById(id) as HTMLInputElement).value;
+  const checked = (id: string) => (document.getElementById(id) as HTMLInputElement).checked;
+  const settings: AppSettings = {
+    mistral_api_key: val("set-api-key"),
+    mistral_model: val("set-model") || "mistral-small-latest",
+    use_local: checked("set-local"),
+    local_model_file: val("set-model-file"),
+    auto_download_model: checked("set-autodl"),
+    n_gpu_layers: parseInt(val("set-gpu"), 10) || 0,
+    routing: {
+      punctuation_review: "local",
+      dialogue_attribution: "local",
+      style_feedback: "mistral",
+      character_extraction: "mistral",
+      glossary_extraction: "mistral",
+    },
+    dict_path: val("set-dict"),
+    thesaurus_path: val("set-thes"),
+    nlprule_rules_path: val("set-rules"),
+    nlprule_tokenizer_path: val("set-tok"),
+    dark_mode: checked("set-dark"),
+    focus_mode: document.getElementById("app")!.classList.contains("focus-mode"),
+    daily_word_goal: parseInt(val("set-goal"), 10) || 500,
+  };
+  applyTheme(settings.dark_mode);
+  const progress = document.getElementById("settings-progress")!;
+  const bar = document.getElementById("settings-progress-bar") as HTMLDivElement;
+  const status = document.getElementById("settings-status")!;
+  progress.classList.remove("hidden");
+  status.textContent = "Wird übernommen …";
+  const onProgress = new Channel<number>();
+  onProgress.onmessage = (p) => {
+    bar.style.width = `${Math.round(p * 100)}%`;
+  };
+  try {
+    const summary = await invoke<string>("apply_settings", { settings, onProgress });
+    status.textContent = summary;
+  } catch (e) {
+    status.textContent = `Fehler: ${e}`;
+  } finally {
+    progress.classList.add("hidden");
+  }
+}
 
 interface SceneMeta {
   id: string;
@@ -120,4 +211,23 @@ document.getElementById("open-project")!.onclick = openProject;
 document.getElementById("save-scene")!.onclick = saveScene;
 document.getElementById("analyze")!.onclick = analyze;
 document.getElementById("continuity")!.onclick = continuity;
+document.getElementById("open-settings")!.onclick = () => {
+  document.getElementById("settings-modal")!.classList.remove("hidden");
+  loadAndApplyUiSettings();
+};
+document.getElementById("close-settings")!.onclick = () => {
+  document.getElementById("settings-modal")!.classList.add("hidden");
+};
+document.getElementById("apply-settings")!.onclick = applySettingsOneClick;
+document.getElementById("toggle-theme")!.onclick = async () => {
+  const dark = document.documentElement.dataset.theme !== "light";
+  applyTheme(!dark);
+  const s = await invoke<AppSettings>("get_settings");
+  s.dark_mode = !dark;
+  await invoke("apply_settings", { settings: s, onProgress: new Channel<number>() });
+};
+document.getElementById("toggle-focus")!.onclick = () => {
+  applyFocus(!document.getElementById("app")!.classList.contains("focus-mode"));
+};
 editorEl.oninput = updateWordCount;
+loadAndApplyUiSettings();
