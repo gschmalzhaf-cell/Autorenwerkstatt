@@ -192,6 +192,99 @@ async fn ai_complete(
         .map_err(|e| e.to_string())
 }
 
+#[tauri::command]
+async fn extract_scene_entities(
+    state: State<'_, AppState>,
+    scene_id: String,
+) -> Result<serde_json::Value, String> {
+    let (router, scene_text, scene_ref) = {
+        let project = state.project.lock().unwrap();
+        let project = project.as_ref().ok_or("Kein Projekt geöffnet")?;
+        let (chapter, scene) = project
+            .work
+            .find_scene(&scene_id)
+            .ok_or("Szene nicht gefunden")?;
+        (
+            state
+                .router
+                .lock()
+                .unwrap()
+                .clone()
+                .ok_or("KI nicht konfiguriert")?,
+            scene.text.clone(),
+            autorenwerkstatt_core::SceneRef {
+                chapter_id: chapter.id.clone(),
+                scene_id: scene.id.clone(),
+            },
+        )
+    };
+    let existing_chars: Vec<String> = {
+        let project = state.project.lock().unwrap();
+        project
+            .as_ref()
+            .map(|p| p.work.characters.iter().map(|c| c.name.clone()).collect())
+            .unwrap_or_default()
+    };
+    let existing_terms: Vec<String> = {
+        let project = state.project.lock().unwrap();
+        project
+            .as_ref()
+            .map(|p| p.work.glossary.iter().map(|g| g.term.clone()).collect())
+            .unwrap_or_default()
+    };
+    let characters = autorenwerkstatt_ai::extract::extract_characters_via_router(
+        &router,
+        &scene_text,
+        &existing_chars,
+    )
+    .await
+    .map_err(|e| e.to_string())?;
+    let glossary = autorenwerkstatt_ai::extract::extract_glossary_via_router(
+        &router,
+        &scene_text,
+        &existing_terms,
+    )
+    .await
+    .map_err(|e| e.to_string())?;
+    Ok(serde_json::json!({
+        "scene_ref": scene_ref,
+        "character_drafts": characters,
+        "glossary_drafts": glossary,
+    }))
+}
+
+#[tauri::command]
+fn apply_extracted_entities(
+    state: State<AppState>,
+    character_drafts: Vec<autorenwerkstatt_ai::extract::CharacterDraft>,
+    glossary_drafts: Vec<autorenwerkstatt_ai::extract::GlossaryDraft>,
+    scene_ref: Option<autorenwerkstatt_core::SceneRef>,
+) -> Result<serde_json::Value, String> {
+    let mut guard = state.project.lock().unwrap();
+    let project = guard.as_mut().ok_or("Kein Projekt geöffnet")?;
+    let log = autorenwerkstatt_ai::extract::apply_character_drafts(
+        &mut project.work,
+        &character_drafts,
+        scene_ref.clone(),
+    );
+    let added = autorenwerkstatt_ai::extract::apply_glossary_drafts(
+        &mut project.work,
+        &glossary_drafts,
+        scene_ref,
+    );
+    storage::save_project(project).map_err(|e| e.to_string())?;
+    Ok(serde_json::json!({ "log": log, "glossary_added": added }))
+}
+
+#[tauri::command]
+fn series_context(state: State<AppState>) -> Result<String, String> {
+    let guard = state.project.lock().unwrap();
+    let project = guard.as_ref().ok_or("Kein Projekt geöffnet")?;
+    Ok(autorenwerkstatt_continuity::series_context_export(
+        &project.work,
+    ))
+}
+
 fn default_models_dir() -> PathBuf {
     let base = std::env::var_os("APPDATA")
         .map(PathBuf::from)
@@ -220,6 +313,9 @@ fn main() {
             configure_ai,
             ensure_local_model,
             ai_complete,
+            extract_scene_entities,
+            apply_extracted_entities,
+            series_context,
         ])
         .run(tauri::generate_context!())
         .expect("Fehler beim Starten der App");

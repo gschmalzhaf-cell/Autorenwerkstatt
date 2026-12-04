@@ -169,6 +169,39 @@ pub fn check_first_appearance(work: &Work) -> Vec<Finding> {
     out
 }
 
+/// Kompakte Zusammenfassung des Werks als Kontext für Folgebände
+/// (Serien-Kontext-Export): Figuren, Glossar, Timeline, Stil-Soll.
+pub fn series_context_export(work: &Work) -> String {
+    let mut out = String::new();
+    out.push_str(&format!("# Serienkontext: {}\n\n", work.title));
+    out.push_str(&format!("Werk-Typ: {:?}, {} Szenen, {} Wörter\n\n",
+        work.kind, work.scene_count(), work.word_count()));
+    out.push_str("## Figuren\n");
+    for c in &work.characters {
+        out.push_str(&format!("- {} (Aliase: {})\n", c.name,
+            if c.aliases.is_empty() { "-".into() } else { c.aliases.join(", ") }));
+        if !c.traits.is_empty() {
+            out.push_str(&format!("  Merkmale: {}\n", c.traits.join("; ")));
+        }
+        if let Some(arc) = &c.arc {
+            out.push_str(&format!("  Bogen: {arc}\n"));
+        }
+        for r in &c.relations {
+            let name = work.find_character(&r.target_id).map(|t| t.name.as_str()).unwrap_or("?");
+            out.push_str(&format!("  Relation: {} ({})\n", name, r.kind));
+        }
+    }
+    out.push_str("\n## Glossar\n");
+    for g in &work.glossary {
+        out.push_str(&format!("- {}: {}\n", g.term, g.definition));
+    }
+    out.push_str("\n## Timeline\n");
+    for e in &work.timeline {
+        out.push_str(&format!("- [{}] {}\n", e.time_marker, e.title));
+    }
+    out
+}
+
 /// Zählt Vorkommen eines Begriffs (case-insensitive, Wortgrenzen) je Szene.
 pub fn find_term_occurrences(work: &Work, term: &str) -> Vec<SceneRef> {
     let needle = term.to_lowercase();
@@ -241,6 +274,24 @@ mod tests {
         assert_eq!(occ.len(), 1);
         let findings = check_glossary(&w);
         assert!(findings.is_empty()); // Begriff kommt vor, occurrences leer = ok
+    }
+
+    #[test]
+    fn series_context_contains_core_sections() {
+        let mut w = work_with_pov_gap();
+        w.characters[0].traits = vec!["blaue Augen".into()];
+        w.timeline.push(autorenwerkstatt_core::TimelineEvent::new(
+            "Sturm",
+            "Tag 3, Abend",
+        ));
+        let ctx = series_context_export(&w);
+        assert!(ctx.contains("# Serienkontext: T"));
+        assert!(ctx.contains("## Figuren"));
+        assert!(ctx.contains("Ada"));
+        assert!(ctx.contains("blaue Augen"));
+        assert!(ctx.contains("## Glossar"));
+        assert!(ctx.contains("## Timeline"));
+        assert!(ctx.contains("[Tag 3, Abend] Sturm"));
     }
 
     #[test]

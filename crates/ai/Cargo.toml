@@ -12,6 +12,7 @@ local-llama = ["dep:llama-cpp-2"]
 
 [dependencies]
 async-trait.workspace = true
+autorenwerkstatt-core.workspace = true
 eventsource-stream.workspace = true
 futures-util.workspace = true
 llama-cpp-2 = { version = "0.1.161", optional = true }

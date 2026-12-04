@@ -3,6 +3,7 @@
 //! hinter einem Cargo-Feature.
 
 pub mod download;
+pub mod extract;
 pub mod mistral;
 #[cfg(feature = "local-llama")]
 pub mod local;
