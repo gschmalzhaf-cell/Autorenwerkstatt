@@ -34,7 +34,6 @@
     ],
     "windows": {
       "nsis": {
-        "displayName": "Autorenwerkstatt",
         "languages": ["German", "English"],
         "installerIcon": "icons/icon.ico",
         "compression": "lzma"
