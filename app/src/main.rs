@@ -300,6 +300,103 @@ fn thesaurus_lookup(term: String, thesaurus_path: String, register: Option<Strin
     Ok(th.lookup(&term, register.as_deref()))
 }
 
+#[tauri::command]
+fn enqueue_scene_review(state: State<AppState>, scene_id: String) -> Result<usize, String> {
+    let mut guard = state.project.lock().unwrap();
+    let project = guard.as_mut().ok_or("Kein Projekt geöffnet")?;
+    let (chapter, scene) = project
+        .work
+        .find_scene(&scene_id)
+        .ok_or("Szene nicht gefunden")?;
+    let scene_ref = autorenwerkstatt_core::SceneRef {
+        chapter_id: chapter.id.clone(),
+        scene_id: scene.id.clone(),
+    };
+    let text = scene.text.clone();
+    let mut queue = storage::load_review_queue(&project.root).map_err(|e| e.to_string())?;
+    let before = queue.len();
+    for issue in autorenwerkstatt_analysis::punctuation::check(&text) {
+        let replacement = issue.suggestions.first().cloned();
+        let mut sug = autorenwerkstatt_core::Suggestion::new(
+            autorenwerkstatt_core::SuggestionKind::Punctuation,
+            scene_ref.clone(),
+            issue.message,
+        );
+        if let Some(r) = replacement {
+            sug = sug.text_edit(issue.offset, issue.offset + issue.len, r);
+        }
+        queue.push(sug);
+    }
+    for unclosed in autorenwerkstatt_analysis::quotes::scan(&text).1 {
+        queue.push(autorenwerkstatt_core::Suggestion::new(
+            autorenwerkstatt_core::SuggestionKind::Dialogue,
+            scene_ref.clone(),
+            format!("Ungeschlossenes Anführungszeichen an Offset {}", unclosed.offset),
+        ));
+    }
+    storage::save_review_queue(&project.root, &queue).map_err(|e| e.to_string())?;
+    Ok(queue.len() - before)
+}
+
+#[tauri::command]
+fn review_queue(state: State<AppState>) -> Result<serde_json::Value, String> {
+    let guard = state.project.lock().unwrap();
+    let project = guard.as_ref().ok_or("Kein Projekt geöffnet")?;
+    let queue = storage::load_review_queue(&project.root).map_err(|e| e.to_string())?;
+    serde_json::to_value(&queue).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn resolve_suggestion(state: State<AppState>, id: String, accept: bool) -> Result<bool, String> {
+    let mut guard = state.project.lock().unwrap();
+    let project = guard.as_mut().ok_or("Kein Projekt geöffnet")?;
+    let mut queue = storage::load_review_queue(&project.root).map_err(|e| e.to_string())?;
+    let Some(pos) = queue.iter().position(|s| s.id == id) else {
+        return Err("Vorschlag nicht gefunden".into());
+    };
+    let sug = queue.remove(pos);
+    if !accept {
+        let mut rejected = sug.clone();
+        rejected.status = autorenwerkstatt_core::SuggestionStatus::Rejected;
+        queue.push(rejected);
+        storage::save_review_queue(&project.root, &queue).map_err(|e| e.to_string())?;
+        return Ok(false);
+    }
+    let applied = if let Some(scene) = project.work.find_scene_mut(&sug.scene_ref.scene_id) {
+        if autorenwerkstatt_editor::apply_suggestion(scene, &sug) {
+            let snapshot = scene.clone();
+            let _ = storage::snapshot_scene(&project.root, &snapshot);
+            let _ = storage::save_scene(project, &snapshot);
+            true
+        } else {
+            false
+        }
+    } else {
+        false
+    };
+    let mut accepted = sug.clone();
+    accepted.status = autorenwerkstatt_core::SuggestionStatus::Accepted;
+    queue.push(accepted);
+    storage::save_review_queue(&project.root, &queue).map_err(|e| e.to_string())?;
+    Ok(applied)
+}
+
+#[tauri::command]
+fn scene_cards(state: State<AppState>) -> Result<serde_json::Value, String> {
+    let guard = state.project.lock().unwrap();
+    let project = guard.as_ref().ok_or("Kein Projekt geöffnet")?;
+    serde_json::to_value(autorenwerkstatt_continuity::scene_cards(&project.work))
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn beat_sheet(state: State<AppState>) -> Result<serde_json::Value, String> {
+    let guard = state.project.lock().unwrap();
+    let project = guard.as_ref().ok_or("Kein Projekt geöffnet")?;
+    serde_json::to_value(autorenwerkstatt_continuity::beat_sheet(&project.work))
+        .map_err(|e| e.to_string())
+}
+
 fn default_models_dir() -> PathBuf {
     let base = std::env::var_os("APPDATA")
         .map(PathBuf::from)
@@ -333,6 +430,11 @@ fn main() {
             series_context,
             spellcheck_text,
             thesaurus_lookup,
+            enqueue_scene_review,
+            review_queue,
+            resolve_suggestion,
+            scene_cards,
+            beat_sheet,
         ])
         .run(tauri::generate_context!())
         .expect("Fehler beim Starten der App");

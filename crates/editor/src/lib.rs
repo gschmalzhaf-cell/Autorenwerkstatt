@@ -1,6 +1,6 @@
 //! Textbuffer- und Szenenlogik für den Editor.
 
-use autorenwerkstatt_core::Scene;
+use autorenwerkstatt_core::{Scene, Suggestion};
 
 #[derive(Debug, Clone, Default)]
 pub struct TextBuffer {
@@ -82,6 +82,29 @@ impl TextBuffer {
     }
 }
 
+/// Wendet eine akzeptierte Text-Vorschlag auf eine Szene an.
+/// Liefert false, wenn die Vorschlag keine Textänderung trägt oder die
+/// Offsets nicht mehr passen.
+pub fn apply_suggestion(scene: &mut Scene, suggestion: &Suggestion) -> bool {
+    let (Some(start), Some(end), Some(replacement)) =
+        (suggestion.start, suggestion.end, suggestion.replacement.as_ref())
+    else {
+        return false;
+    };
+    let mut buf = TextBuffer::from_scene(scene);
+    let edit = Edit {
+        start,
+        end,
+        replacement: replacement.clone(),
+    };
+    if buf.apply_edit(&edit).is_some() {
+        scene.text = buf.into_text();
+        true
+    } else {
+        false
+    }
+}
+
 pub fn count_sentences(text: &str) -> usize {
     text.chars()
         .filter(|c| matches!(c, '.' | '!' | '?' | '…'))
@@ -127,6 +150,23 @@ mod tests {
         ]);
         assert_eq!(n, 2);
         assert_eq!(buf.text(), "AAA bbb CCC");
+    }
+
+    #[test]
+    fn suggestion_applied_to_scene() {
+        let mut scene = Scene::new("S");
+        scene.text = "Er wusste dass sie kam.".into();
+        let sug = autorenwerkstatt_core::Suggestion::new(
+            autorenwerkstatt_core::SuggestionKind::Punctuation,
+            autorenwerkstatt_core::SceneRef {
+                chapter_id: "c".into(),
+                scene_id: scene.id.clone(),
+            },
+            "Komma vor dass",
+        )
+        .text_edit(9, 10, ", ");
+        assert!(apply_suggestion(&mut scene, &sug));
+        assert_eq!(scene.text, "Er wusste, dass sie kam.");
     }
 
     #[test]

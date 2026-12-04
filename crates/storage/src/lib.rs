@@ -9,7 +9,7 @@
 //!   snapshots/<scene_id>/<ts>.md  # Versions-Snapshots je Szene
 //! ```
 
-use autorenwerkstatt_core::{Scene, Work, WorkKind};
+use autorenwerkstatt_core::{Scene, Suggestion, Work, WorkKind};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use thiserror::Error;
@@ -29,6 +29,7 @@ pub type Result<T> = std::result::Result<T, StorageError>;
 pub const WORK_FILE: &str = "work.json";
 pub const SCENES_DIR: &str = "scenes";
 pub const SNAPSHOTS_DIR: &str = "snapshots";
+pub const REVIEW_FILE: &str = "review.json";
 const MAX_SNAPSHOTS_PER_SCENE: usize = 50;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -158,6 +159,19 @@ fn prune_snapshots(dir: &Path) -> Result<()> {
     Ok(())
 }
 
+pub fn load_review_queue(root: &Path) -> Result<Vec<Suggestion>> {
+    let path = root.join(REVIEW_FILE);
+    if !path.is_file() {
+        return Ok(Vec::new());
+    }
+    Ok(serde_json::from_str(&std::fs::read_to_string(path)?)?)
+}
+
+pub fn save_review_queue(root: &Path, queue: &[Suggestion]) -> Result<()> {
+    std::fs::write(root.join(REVIEW_FILE), serde_json::to_string_pretty(queue)?)?;
+    Ok(())
+}
+
 pub fn list_snapshots(root: &Path, scene_id: &str) -> Result<Vec<PathBuf>> {
     let dir = root.join(SNAPSHOTS_DIR).join(scene_id);
     if !dir.is_dir() {
@@ -219,6 +233,26 @@ mod tests {
             open_project(&dir),
             Err(StorageError::NotAProject(_))
         ));
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn review_queue_roundtrip() {
+        let dir = std::env::temp_dir().join(format!("aw-review-{}", uuid::Uuid::new_v4()));
+        let p = sample_project(&dir);
+        assert!(load_review_queue(&p.root).unwrap().is_empty());
+        let sug = autorenwerkstatt_core::Suggestion::new(
+            autorenwerkstatt_core::SuggestionKind::Punctuation,
+            autorenwerkstatt_core::SceneRef {
+                chapter_id: "c".into(),
+                scene_id: "s".into(),
+            },
+            "Komma fehlt",
+        );
+        save_review_queue(&p.root, &[sug.clone()]).unwrap();
+        let loaded = load_review_queue(&p.root).unwrap();
+        assert_eq!(loaded.len(), 1);
+        assert_eq!(loaded[0].id, sug.id);
         std::fs::remove_dir_all(&dir).ok();
     }
 

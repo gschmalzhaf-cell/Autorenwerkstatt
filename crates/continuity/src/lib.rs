@@ -1,6 +1,6 @@
 //! Kontinuitätsprüfungen auf Basis von Figurenprofilen, Glossar und Timeline.
 
-use autorenwerkstatt_core::{SceneRef, Work};
+use autorenwerkstatt_core::{SceneCard, SceneRef, Work};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -22,11 +22,183 @@ pub struct Finding {
 pub fn check_all(work: &Work) -> Vec<Finding> {
     let mut findings = Vec::new();
     findings.extend(check_pov(work));
+    findings.extend(check_pov_switches(work));
+    findings.extend(check_timeline_consistency(work));
     findings.extend(check_alias_collisions(work));
     findings.extend(check_glossary(work));
     findings.extend(check_timeline_refs(work));
     findings.extend(check_first_appearance(work));
     findings
+}
+
+/// Unbeabsichtigter Perspektivwechsel: zwei aufeinanderfolgende Szenen
+/// desselben Kapitels mit unterschiedlicher POV.
+pub fn check_pov_switches(work: &Work) -> Vec<Finding> {
+    let mut out = Vec::new();
+    for part in &work.parts {
+        for chapter in &part.chapters {
+            let mut prev: Option<(&autorenwerkstatt_core::Scene, Option<&String>)> = None;
+            for scene in &chapter.scenes {
+                if let Some((prev_scene, prev_pov)) = prev {
+                    if prev_pov != scene.pov.as_ref() && prev_pov.is_some() && scene.pov.is_some() {
+                        out.push(Finding {
+                            severity: Severity::Info,
+                            message: format!(
+                                "Perspektivwechsel von „{}“ zu Szene „{}“ im selben Kapitel",
+                                prev_scene.title, scene.title
+                            ),
+                            scene_ref: Some(SceneRef {
+                                chapter_id: chapter.id.clone(),
+                                scene_id: scene.id.clone(),
+                            }),
+                        });
+                    }
+                }
+                prev = Some((scene, scene.pov.as_ref()));
+            }
+        }
+    }
+    out
+}
+
+const DAY_PARTS: [(&str, u8); 5] = [
+    ("morgen", 0),
+    ("vormittag", 1),
+    ("mittag", 2),
+    ("nachmittag", 3),
+    ("abend", 4),
+];
+
+fn parse_day(marker: &str) -> Option<u32> {
+    let lower = marker.to_lowercase();
+    let mut rest = lower.as_str();
+    for word in ["tag", "kapitel", "szene"] {
+        if let Some(r) = rest.strip_prefix(word) {
+            rest = r.trim_start();
+            break;
+        }
+    }
+    rest.split(|c: char| !c.is_ascii_digit())
+        .find_map(|p| p.parse::<u32>().ok())
+}
+
+fn parse_day_part(marker: &str) -> Option<u8> {
+    let lower = marker.to_lowercase();
+    DAY_PARTS
+        .iter()
+        .find(|(name, _)| lower.contains(name))
+        .map(|(_, rank)| *rank)
+}
+
+/// Timeline-Konsistenz in Dokumentreihenfolge: ein „Tag N“ darf nicht
+/// kleiner sein als der größte bisher gesehene Tag; innerhalb eines Tags
+/// müssen Tageszeiten aufsteigend sein.
+pub fn check_timeline_consistency(work: &Work) -> Vec<Finding> {
+    let mut out = Vec::new();
+    let mut max_day: Option<(u32, String)> = None;
+    let mut last_day: Option<u32> = None;
+    let mut last_part: Option<u8> = None;
+    for (chapter, scene) in work.iter_scenes() {
+        let Some(marker) = &scene.time_marker else {
+            continue;
+        };
+        let day = parse_day(marker);
+        let part = parse_day_part(marker);
+        if let Some(d) = day {
+            if let Some((max, max_marker)) = &max_day {
+                if d < *max {
+                    out.push(Finding {
+                        severity: Severity::Warning,
+                        message: format!(
+                            "Szene „{}“ ist mit „{marker}“ markiert, liegt aber nach „{max_marker}“ (Tag {max})",
+                            scene.title
+                        ),
+                        scene_ref: Some(SceneRef {
+                            chapter_id: chapter.id.clone(),
+                            scene_id: scene.id.clone(),
+                        }),
+                    });
+                } else if d > *max {
+                    max_day = Some((d, marker.clone()));
+                    last_part = None;
+                }
+            } else {
+                max_day = Some((d, marker.clone()));
+            }
+            if last_day == Some(d) {
+                if let (Some(p), Some(lp)) = (part, last_part) {
+                    if p < lp {
+                        out.push(Finding {
+                            severity: Severity::Warning,
+                            message: format!(
+                                "Tageszeit in „{}“ („{marker}“) liegt vor der vorherigen Szene an Tag {d}",
+                                scene.title
+                            ),
+                            scene_ref: Some(SceneRef {
+                                chapter_id: chapter.id.clone(),
+                                scene_id: scene.id.clone(),
+                            }),
+                        });
+                    }
+                }
+                last_part = part.or(last_part);
+            } else {
+                last_day = Some(d);
+                last_part = part;
+            }
+        }
+    }
+    out
+}
+
+/// Szenen-Karten fürs Corkboard.
+pub fn scene_cards(work: &Work) -> Vec<SceneCard> {
+    work.iter_scenes()
+        .map(|(chapter, scene)| SceneCard {
+            scene_id: scene.id.clone(),
+            chapter_id: chapter.id.clone(),
+            chapter_number: chapter.number,
+            title: scene.title.clone(),
+            summary: scene.summary.clone(),
+            status: scene.status,
+            pov_name: scene
+                .pov
+                .as_ref()
+                .and_then(|id| work.find_character(id))
+                .map(|c| c.name.clone()),
+            time_marker: scene.time_marker.clone(),
+            present: scene
+                .present_characters
+                .iter()
+                .filter_map(|id| work.find_character(id).map(|c| c.name.clone()))
+                .collect(),
+            word_count: scene.word_count(),
+        })
+        .collect()
+}
+
+/// Beat-Sheet Drei-Akt: Kapitel werden in drei gleich große Akte aufgeteilt.
+pub fn beat_sheet(work: &Work) -> Vec<(String, u32, Vec<String>)> {
+    let chapters: Vec<&autorenwerkstatt_core::Chapter> =
+        work.parts.iter().flat_map(|p| p.chapters.iter()).collect();
+    let n = chapters.len();
+    let third = n / 3;
+    let bounds = [(0, third), (third, 2 * third), (2 * third, n)];
+    let names = ["Akt 1", "Akt 2", "Akt 3"];
+    bounds
+        .iter()
+        .zip(names)
+        .map(|((from, to), name)| {
+            (
+                name.to_string(),
+                (*to - *from) as u32,
+                chapters[*from..*to]
+                    .iter()
+                    .map(|c| format!("Kapitel {}: {}", c.number, c.title))
+                    .collect(),
+            )
+        })
+        .collect()
 }
 
 /// POV-Figur muss unter den anwesenden Figuren der Szene sein.
@@ -292,6 +464,62 @@ mod tests {
         assert!(ctx.contains("## Glossar"));
         assert!(ctx.contains("## Timeline"));
         assert!(ctx.contains("[Tag 3, Abend] Sturm"));
+    }
+
+    fn work_with_timeline() -> Work {
+        let mut w = Work::new(autorenwerkstatt_core::WorkKind::Novel, "T");
+        let mut chapter = Chapter::new("K1", 1);
+        let mut s1 = Scene::new(" früh");
+        s1.time_marker = Some("Tag 2, Morgen".into());
+        let mut s2 = Scene::new("später");
+        s2.time_marker = Some("Tag 1, Abend".into()); // Tag-Rücksprung
+        let mut s3 = Scene::new("danach");
+        s3.time_marker = Some("Tag 2, Nacht".into()); // Nacht > Morgen an Tag 2 ok
+        chapter.scenes.push(s1);
+        chapter.scenes.push(s2);
+        chapter.scenes.push(s3);
+        let mut part = Part::new("P1", 1);
+        part.chapters.push(chapter);
+        w.parts.push(part);
+        w
+    }
+
+    #[test]
+    fn timeline_day_regression_detected() {
+        let w = work_with_timeline();
+        let findings = check_timeline_consistency(&w);
+        assert_eq!(findings.len(), 1);
+        assert!(findings[0].message.contains("Tag 2"));
+    }
+
+    #[test]
+    fn pov_switch_info() {
+        let mut w = work_with_pov_gap();
+        let mut ch2 = Character::new("Bob");
+        ch2.id = "bob".into();
+        w.characters.push(ch2);
+        let mut scene2 = Scene::new("Szene 2");
+        scene2.pov = Some("bob".into());
+        scene2.present_characters = vec!["bob".into()];
+        let chapter = &mut w.parts[0].chapters[0];
+        chapter.scenes[0].pov = Some("ada".into());
+        chapter.scenes[0].present_characters = vec!["ada".into()];
+        chapter.scenes.push(scene2);
+        let findings = check_pov_switches(&w);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, Severity::Info);
+    }
+
+    #[test]
+    fn cards_and_beat_sheet() {
+        let mut w = work_with_pov_gap();
+        let cards = scene_cards(&w);
+        assert_eq!(cards.len(), 1);
+        assert_eq!(cards[0].title, "Szene 1");
+        assert_eq!(cards[0].word_count, 2);
+        let beats = beat_sheet(&w);
+        assert_eq!(beats.len(), 3);
+        assert_eq!(beats[0].0, "Akt 1");
     }
 
     #[test]
